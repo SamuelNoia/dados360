@@ -64,7 +64,7 @@
       </div>
 
       <div class="sidebar-footer">
-        <span>Dados360 · v1.2.0</span>
+        <span>Dados360 · v1.3.0</span>
         <span>Processamento local</span>
       </div>
     </aside>
@@ -400,9 +400,20 @@
               </div>
             </div>
           </header>
+          <div class="product-filter" id="product-filter" hidden>
+            <div class="product-filter-main">
+              <span class="section-kicker">Produto filtrado</span>
+              <strong id="product-filter-name">—</strong>
+              <small id="product-filter-description"></small>
+            </div>
+            <div class="product-filter-stats" id="product-filter-stats"></div>
+            <button class="btn btn-quiet product-filter-clear" id="clear-product-filter" type="button">
+              Limpar filtro
+            </button>
+          </div>
           <div class="table-wrap">
             <table class="data-table invoices-table">
-              <thead>
+              <thead id="invoices-thead">
                 <tr>
                   <th>Nota</th>
                   <th>Emitente</th>

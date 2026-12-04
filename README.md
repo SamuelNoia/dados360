@@ -42,6 +42,7 @@ Painel de inteligência de compras que lê XMLs de NF-e, consolida os itens e tr
 - **Importação pelo painel** — botão para enviar vários XMLs de NF-e e planilhas `.xlsx`, com persistência, deduplicação e relatório de linhas ignoradas.
 - **Modelo Excel com instruções** — planilha pronta com abas Instruções, Dados e Exemplo, disponível dentro do painel.
 - **Notas fiscais navegáveis** — lista paginada e pesquisável; ao clicar na nota, abre a reconstrução com emitente, destinatário, itens, totais, pagamento, transporte e observações do XML, com impressão/PDF.
+- **Comparação de preços por produto** — clique em qualquer item unificado para filtrar as notas que contêm aquele produto e comparar fornecedor, data, quantidade, preço unitário e valor da compra.
 - **Exportação CSV** — respeita todos os filtros ativos, com BOM e separador `;` para abrir direto no Excel em português.
 - **Docker de produção** — imagem Node.js enxuta, container sem root, sistema de arquivos somente leitura e XMLs montados como volume `:ro`.
 - **Interface responsiva** — desktop, tablet e celular, sem dependências de CDN ou serviços externos.
@@ -95,6 +96,12 @@ reconstrução gerencial da NF-e com:
 - totais de produtos, frete, desconto, impostos e valor da nota;
 - pagamento, cobrança/duplicatas, transporte e observações do XML;
 - botão **Imprimir / PDF** (usa a impressão do navegador).
+
+Clique também em um item da tabela **Itens agrupados** ou em um ranking. O painel
+de notas passa a mostrar somente as notas que contêm aquele produto, com uma
+coluna de quantidade, preço unitário e valor do item. O resumo exibe total de
+notas, fornecedores, quantidade, valor, preço médio e faixa de preço — útil para
+comparar o mesmo produto entre fornecedores e datas.
 
 A visualização é uma representação gerencial e não substitui o DANFE ou a
 validação fiscal na SEFAZ.
@@ -486,7 +493,7 @@ Todas as rotas retornam JSON, exceto o CSV e o modelo `.xlsx`. A API é somente 
 | `GET` | `/api/health` | Status do processo e da base |
 | `GET` | `/api/dashboard` | KPIs, séries, rankings, grupos paginados, notas e opções de filtro |
 | `GET` | `/api/groups` | Apenas o bloco paginado de grupos |
-| `GET` | `/api/invoices` | Lista paginada de notas (`page`, `pageSize`, `q`, `from`, `to`, `emitente`, `uf`) |
+| `GET` | `/api/invoices` | Lista paginada de notas (`page`, `pageSize`, `q`, `from`, `to`, `emitente`, `uf`, `itemCode`, `itemDescription`, `itemMode`) |
 | `GET` | `/api/invoices/:chave` | Reconstrução completa de uma NF-e |
 | `GET` | `/api/template.xlsx` | Modelo Excel com instruções, dados e exemplo |
 | `POST` | `/api/import` | Upload `multipart/form-data` de XMLs e/ou `.xlsx` |

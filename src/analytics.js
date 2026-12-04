@@ -514,31 +514,97 @@ export function buildInvoiceList(dataset, rawFilters = {}) {
   const requestedPageSize = Number.parseInt(rawFilters.pageSize, 10);
   const pageSize = Number.isFinite(requestedPageSize) ? clamp(requestedPageSize, 1, 100) : 10;
 
-  const filtered = dataset.invoices.filter((invoice) => {
-    if (!invoiceMatches(invoice, filters)) return false;
-    if (!query) return true;
-    const haystack = normalizeText([
-      invoice.numero,
-      invoice.serie,
-      invoice.chave,
-      invoice.emitente?.nome,
-      invoice.emitente?.fantasia,
-      invoice.emitente?.cnpj,
-      invoice.emitente?.cpf,
-      invoice.emitente?.uf,
-      invoice.emitente?.municipio,
-      invoice.status,
-      invoice.motivoStatus,
-      invoice.informacoesAdicionais?.contribuinte,
-      invoice.informacoesAdicionais?.fisco,
-    ].join(' '));
-    return haystack.includes(query);
-  }).sort((a, b) => parseDate(b.dataEmissao) - parseDate(a.dataEmissao));
+  const rawItemCode = String(rawFilters.itemCode ?? '').trim().slice(0, 120);
+  const rawItemDescription = String(rawFilters.itemDescription ?? '').trim().slice(0, 240);
+  const requestedItemMode = String(rawFilters.itemMode ?? '').toLowerCase();
+  const hasItemCode = rawItemCode.length > 0 && rawItemCode !== '—';
+  const hasItemDescription = rawItemDescription.length > 0 && rawItemDescription !== '—';
+  const itemMode = hasItemCode && hasItemDescription
+    ? 'codigo-descricao'
+    : hasItemDescription
+      ? 'descricao'
+      : hasItemCode
+        ? 'codigo'
+        : ['codigo', 'descricao', 'codigo-descricao'].includes(requestedItemMode)
+          ? requestedItemMode
+          : '';
+  const itemCode = normalizeText(rawItemCode);
+  const itemDescription = normalizeText(rawItemDescription);
+  const hasItemFilter = Boolean(itemMode && (itemCode || itemDescription));
+
+  function itemMatchesFilter(item) {
+    const code = normalizeText(item.codigo || item.ean || '');
+    const description = item.descricaoNormalizada || normalizeText(item.descricao);
+    if (itemMode === 'codigo') return Boolean(code && code === itemCode);
+    if (itemMode === 'descricao') return Boolean(description && description === itemDescription);
+    return Boolean(
+      (code && code === itemCode)
+      && (description && description === itemDescription)
+    );
+  }
+
+  function itemStatsFor(invoice) {
+    if (!hasItemFilter) return null;
+    const items = (invoice.itens ?? []).filter(itemMatchesFilter);
+    if (items.length === 0) return null;
+    let quantity = 0;
+    let value = 0;
+    let minUnitPrice = Infinity;
+    let maxUnitPrice = 0;
+    let unit = '';
+    for (const item of items) {
+      quantity += item.quantidade;
+      value += item.valor;
+      const itemUnit = item.quantidade > 0
+        ? (item.valorUnitario || item.valor / item.quantidade)
+        : 0;
+      if (itemUnit > 0) {
+        minUnitPrice = Math.min(minUnitPrice, itemUnit);
+        maxUnitPrice = Math.max(maxUnitPrice, itemUnit);
+      }
+      unit ||= item.unidade || 'UN';
+    }
+    return {
+      quantity: round(quantity, 4),
+      value: round(value, 2),
+      unitPrice: quantity > 0 ? round(value / quantity, 4) : 0,
+      minUnitPrice: Number.isFinite(minUnitPrice) ? round(minUnitPrice, 4) : 0,
+      maxUnitPrice: round(maxUnitPrice, 4),
+      unit,
+    };
+  }
+
+  const filtered = [];
+  for (const invoice of dataset.invoices) {
+    if (!invoiceMatches(invoice, filters)) continue;
+    if (query) {
+      const haystack = normalizeText([
+        invoice.numero,
+        invoice.serie,
+        invoice.chave,
+        invoice.emitente?.nome,
+        invoice.emitente?.fantasia,
+        invoice.emitente?.cnpj,
+        invoice.emitente?.cpf,
+        invoice.emitente?.uf,
+        invoice.emitente?.municipio,
+        invoice.status,
+        invoice.motivoStatus,
+        invoice.informacoesAdicionais?.contribuinte,
+        invoice.informacoesAdicionais?.fisco,
+      ].join(' '));
+      if (!haystack.includes(query)) continue;
+    }
+    const stats = itemStatsFor(invoice);
+    if (hasItemFilter && !stats) continue;
+    filtered.push({ invoice, stats });
+  }
+  filtered.sort((a, b) => parseDate(b.invoice.dataEmissao) - parseDate(a.invoice.dataEmissao));
 
   const total = filtered.length;
   const pages = Math.ceil(total / pageSize) || 1;
   const page = clamp(Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1, 1, pages);
-  const rows = filtered.slice((page - 1) * pageSize, page * pageSize).map((invoice) => ({
+  const rows = filtered.slice((page - 1) * pageSize, page * pageSize).map(({ invoice, stats }) => ({
     chave: invoice.chave,
     numero: invoice.numero,
     serie: invoice.serie,
@@ -552,9 +618,56 @@ export function buildInvoiceList(dataset, rawFilters = {}) {
     valorNota: round(invoice.valorNota ?? 0, 2),
     quantidadeItens: invoice.quantidadeItens ?? invoice.itens?.length ?? 0,
     origem: invoice.origem ?? 'xml',
+    itemQuantity: stats?.quantity ?? null,
+    itemValue: stats?.value ?? null,
+    itemUnitPrice: stats?.unitPrice ?? null,
+    itemMinUnitPrice: stats?.minUnitPrice ?? null,
+    itemMaxUnitPrice: stats?.maxUnitPrice ?? null,
+    itemUnit: stats?.unit ?? '',
   }));
 
-  return { rows, total, page, pages, pageSize, q: String(rawFilters.q ?? '').trim() };
+  let summary = null;
+  if (hasItemFilter) {
+    let quantity = 0;
+    let value = 0;
+    let minUnitPrice = Infinity;
+    let maxUnitPrice = 0;
+    const suppliers = new Set();
+    for (const { invoice, stats } of filtered) {
+      if (!stats) continue;
+      quantity += stats.quantity;
+      value += stats.value;
+      if (stats.minUnitPrice > 0) minUnitPrice = Math.min(minUnitPrice, stats.minUnitPrice);
+      maxUnitPrice = Math.max(maxUnitPrice, stats.maxUnitPrice);
+      suppliers.add(invoice.emitente?.cnpj || invoice.emitente?.cpf || invoice.emitente?.nome || invoice.chave);
+    }
+    summary = {
+      notes: total,
+      suppliers: suppliers.size,
+      quantity: round(quantity, 4),
+      value: round(value, 2),
+      unitPrice: quantity > 0 ? round(value / quantity, 4) : 0,
+      minUnitPrice: Number.isFinite(minUnitPrice) ? round(minUnitPrice, 4) : 0,
+      maxUnitPrice: round(maxUnitPrice, 4),
+    };
+  }
+
+  return {
+    rows,
+    total,
+    page,
+    pages,
+    pageSize,
+    q: String(rawFilters.q ?? '').trim(),
+    item: hasItemFilter
+      ? {
+        code: rawItemCode,
+        description: rawItemDescription,
+        mode: itemMode,
+        summary,
+      }
+      : null,
+  };
 }
 
 export function getFilteredGroups(dataset, rawFilters = {}) {

@@ -41,7 +41,7 @@ test('GET /api/health responde com o estado da base', async () => {
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.status, 'ok');
-  assert.equal(body.version, '1.2.0');
+  assert.equal(body.version, '1.3.0');
   assert.equal(body.dataset.invoices, 1);
   assert.equal(body.dataset.items, 2);
 });
@@ -76,6 +76,23 @@ test('GET /api/invoices lista e detalha uma nota', async () => {
   assert.equal(list.rows[0].numero, '123');
   assert.equal(list.rows[0].quantidadeItens, 2);
   assert.equal(list.rows[0].cnpj, '11222333000181');
+
+  const itemResponse = await fetch(`${baseUrl}/api/invoices?itemCode=CAB-001&itemMode=codigo&pageSize=10`);
+  assert.equal(itemResponse.status, 200);
+  const itemList = await itemResponse.json();
+  assert.equal(itemList.total, 1);
+  assert.equal(itemList.rows[0].itemQuantity, 100);
+  assert.equal(itemList.rows[0].itemValue, 550);
+  assert.equal(itemList.rows[0].itemUnitPrice, 5.5);
+  assert.equal(itemList.item.summary.suppliers, 1);
+  assert.equal(itemList.item.summary.quantity, 100);
+  assert.equal(itemList.item.summary.value, 550);
+
+  const descriptionResponse = await fetch(`${baseUrl}/api/invoices?itemDescription=${encodeURIComponent('CABO FLEXIVEL 2,5MM AZUL')}&itemMode=descricao`);
+  assert.equal(descriptionResponse.status, 200);
+  const descriptionList = await descriptionResponse.json();
+  assert.equal(descriptionList.total, 1);
+  assert.equal(descriptionList.item.mode, 'descricao');
 
   const detailResponse = await fetch(`${baseUrl}/api/invoices/35260111222333000181550010000001231000001234`);
   assert.equal(detailResponse.status, 200);

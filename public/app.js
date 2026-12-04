@@ -64,6 +64,7 @@ const state = {
   importLastFocus: null,
   invoicePage: 1,
   invoiceQuery: '',
+  productFilter: null,
   invoiceList: null,
   invoiceController: null,
   invoiceDetailController: null,
@@ -135,6 +136,12 @@ const els = {
   invoiceSheet: $('#invoice-sheet'),
   invoicePrint: $('#invoice-print'),
   invoiceCloseButtons: $$('[data-invoice-close]'),
+  invoicesThead: $('#invoices-thead'),
+  productFilter: $('#product-filter'),
+  productFilterName: $('#product-filter-name'),
+  productFilterDescription: $('#product-filter-description'),
+  productFilterStats: $('#product-filter-stats'),
+  clearProductFilter: $('#clear-product-filter'),
   exportBtn: $('#export-btn'),
   exportTable: $('#export-table'),
   toast: $('#toast'),
@@ -581,7 +588,7 @@ function renderTopQuantity(rows) {
     const percentage = Math.max(3, (Number(row.quantidade) / max) * 100);
     const unit = row.unidadeMista ? 'un.*' : row.unidade;
     return `
-      <button class="ranking-item js-filter-item" type="button" data-search="${escapeHtml(row.descricao)}" title="${escapeHtml(`${row.descricao} — ${formatNumber(row.quantidade)} ${row.unidade} em ${row.notas} nota(s)`)}">
+      <button class="ranking-item js-filter-item" type="button" data-product-code="${escapeHtml(row.codigo)}" data-product-description="${escapeHtml(row.descricao)}" data-product-mode="${escapeHtml(state.filters.groupBy)}" title="${escapeHtml(`${row.descricao} — ${formatNumber(row.quantidade)} ${row.unidade} em ${row.notas} nota(s). Clique para ver as notas.`)}">
         <span class="rank${row.rank <= 3 ? ' is-top' : ''}">${String(row.rank).padStart(2, '0')}</span>
         <span class="ranking-main">
           <span class="ranking-desc">${escapeHtml(row.descricao)}</span>
@@ -602,7 +609,7 @@ function renderTopValue(rows) {
   els.topValue.innerHTML = rows.map((row) => {
     const percentage = Math.max(3, (Number(row.valor) / max) * 100);
     return `
-      <button class="value-item js-filter-item" type="button" data-search="${escapeHtml(row.descricao)}" title="${escapeHtml(`${row.descricao} — ${formatCurrency(row.valor)} (${formatNumber(row.participacaoValor)}% do total)`)}">
+      <button class="value-item js-filter-item" type="button" data-product-code="${escapeHtml(row.codigo)}" data-product-description="${escapeHtml(row.descricao)}" data-product-mode="${escapeHtml(state.filters.groupBy)}" title="${escapeHtml(`${row.descricao} — ${formatCurrency(row.valor)} (${formatNumber(row.participacaoValor)}% do total). Clique para ver as notas.`)}">
         <span class="rank${row.rank <= 3 ? ' is-top' : ''}">${String(row.rank).padStart(2, '0')}</span>
         <span class="value-copy">
           <strong>${escapeHtml(row.descricao)}</strong>
@@ -627,13 +634,13 @@ function renderGroups(data) {
   if (rows.length === 0) {
     els.groupsBody.innerHTML = '<tr><td colspan="8"><div class="table-empty"><strong>Nada encontrado</strong><span>Ajuste os filtros para visualizar os itens.</span></div></td></tr>';
   } else {
-    els.groupsBody.innerHTML = rows.map((row) => {
+    els.groupsBody.innerHTML = rows.map((row, index) => {
       const extra = [];
       if (row.codigos?.length > 1) extra.push(`${row.codigos.length} códigos`);
       if (row.unidadeMista) extra.push(`unidades: ${row.unidades.join(', ')}`);
       const unit = row.unidadeMista ? 'un.*' : row.unidade;
       return `
-        <tr>
+        <tr class="group-row" data-group-index="${index}" tabindex="0" role="button" aria-label="Ver notas do produto ${escapeHtml(row.codigo === '—' ? row.descricao : `${row.codigo} — ${row.descricao}`)}" title="Ver notas e valores de compra deste produto">
           <td class="col-code"><span class="code-text">${escapeHtml(row.codigo)}</span></td>
           <td class="col-desc">
             <span class="desc-text" title="${escapeHtml(row.descricao)}">${escapeHtml(row.descricao)}</span>
@@ -644,7 +651,7 @@ function renderGroups(data) {
           <td class="num value-cell">${formatCurrency(row.valor)}</td>
           <td class="num">${formatCurrency(row.precoMedio)}</td>
           <td class="num"><span class="note-pill">${row.notas}</span></td>
-          <td class="num date-cell">${formatDate(row.ultimaCompra)}</td>
+          <td class="num date-cell">${formatDate(row.ultimaCompra)}<span class="row-action">ver notas</span></td>
         </tr>`;
     }).join('');
   }
@@ -706,11 +713,143 @@ function invoiceStatus(invoice) {
   return INVOICE_STATUS[String(invoice.status)] ?? { label: invoice.status ? `Status ${invoice.status}` : 'Sem status', className: '' };
 }
 
+function productFilterFrom(source = {}) {
+  let code = String(source.codigo ?? '').trim();
+  let description = String(source.descricao ?? '').trim();
+  let mode = String(source.mode ?? state.filters.groupBy ?? 'codigo');
+  if (code === '—') code = '';
+  if (!['codigo', 'descricao', 'codigo-descricao'].includes(mode)) mode = 'codigo';
+  if (!code && description) mode = 'descricao';
+  if (mode === 'descricao') code = '';
+  if (mode === 'codigo') description = '';
+  if (mode === 'codigo-descricao' && !code) mode = 'descricao';
+  if (!code && !description) return null;
+  return { code, description, mode };
+}
+
+function productFilterLabel(filter) {
+  if (!filter) return '';
+  if (filter.code && filter.description) return `${filter.code} — ${filter.description}`;
+  return filter.code || filter.description;
+}
+
+function renderProductFilterUI(item = null, rows = []) {
+  const filter = state.productFilter;
+  const active = Boolean(filter);
+  els.productFilter.hidden = !active;
+  if (!active) {
+    renderInvoicesThead(false);
+    syncInvoiceTableMinWidth(false);
+    return;
+  }
+
+  const label = productFilterLabel(filter);
+  els.productFilterName.textContent = label;
+  els.productFilterDescription.textContent = filter.mode === 'descricao'
+    ? 'Agrupado por descrição'
+    : filter.mode === 'codigo-descricao'
+      ? 'Código + descrição'
+      : 'Agrupado por código';
+
+  const summary = item?.summary;
+  if (!summary) {
+    els.productFilterStats.innerHTML = '<div class="product-filter-stat"><span>Situação</span><strong>Carregando…</strong></div>';
+  } else {
+    const unit = rows[0]?.itemUnit || '';
+    const range = summary.maxUnitPrice > summary.minUnitPrice && summary.minUnitPrice > 0
+      ? `${formatCurrency(summary.minUnitPrice)} – ${formatCurrency(summary.maxUnitPrice)}`
+      : formatCurrency(summary.unitPrice);
+    const stats = [
+      ['Notas', formatNumber(summary.notes, 0)],
+      ['Fornecedores', formatNumber(summary.suppliers, 0)],
+      ['Quantidade', `${formatNumber(summary.quantity)}${unit ? ` ${escapeHtml(unit)}` : ''}`],
+      ['Valor total', formatCurrency(summary.value)],
+      ['Preço médio', formatCurrency(summary.unitPrice)],
+      ['Faixa de preço', range],
+    ];
+    els.productFilterStats.innerHTML = stats.map(([name, value]) => `
+      <div class="product-filter-stat"><span>${name}</span><strong>${value}</strong></div>`).join('');
+  }
+  renderInvoicesThead(true);
+  syncInvoiceTableMinWidth(true);
+}
+
+function syncInvoiceTableMinWidth(active) {
+  const table = els.invoicesBody.closest('table');
+  if (table) table.classList.toggle('has-product-filter', active);
+}
+
+function renderInvoicesThead(active) {
+  els.invoicesThead.innerHTML = active
+    ? `<tr>
+        <th>Nota</th>
+        <th>Fornecedor</th>
+        <th>Emissão</th>
+        <th class="num">Qtd. do item</th>
+        <th class="num">Preço unit.</th>
+        <th class="num">Valor do item</th>
+        <th>Status</th>
+      </tr>`
+    : `<tr>
+        <th>Nota</th>
+        <th>Emitente</th>
+        <th>Emissão</th>
+        <th class="num">Itens</th>
+        <th class="num">Valor da nota</th>
+        <th>Status</th>
+      </tr>`;
+}
+
+function applyProductFilter(source) {
+  const filter = productFilterFrom(source);
+  if (!filter) return;
+  state.productFilter = filter;
+  state.invoicePage = 1;
+  state.invoiceQuery = '';
+  els.invoiceSearch.value = '';
+  renderProductFilterUI(null);
+  loadInvoices();
+  document.getElementById('notas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function clearProductFilter() {
+  if (!state.productFilter) return;
+  state.productFilter = null;
+  state.invoicePage = 1;
+  renderProductFilterUI(null);
+  loadInvoices();
+}
+
 function renderInvoiceList(data) {
   const rows = data.rows ?? [];
-  els.invoicesCount.textContent = `${formatNumber(data.total, 0)} ${data.total === 1 ? 'nota' : 'notas'} · clique para abrir`;
+  const active = Boolean(state.productFilter);
+  els.invoicesCount.textContent = active
+    ? `${formatNumber(data.total, 0)} ${data.total === 1 ? 'nota com este produto' : 'notas com este produto'} · clique para abrir`
+    : `${formatNumber(data.total, 0)} ${data.total === 1 ? 'nota' : 'notas'} · clique para abrir`;
+
   if (rows.length === 0) {
-    els.invoicesBody.innerHTML = '<tr><td colspan="6"><div class="table-empty"><strong>Sem notas</strong><span>Nenhuma nota corresponde à busca e aos filtros atuais.</span></div></td></tr>';
+    els.invoicesBody.innerHTML = `<tr><td colspan="${active ? 7 : 6}"><div class="table-empty"><strong>Sem notas</strong><span>Nenhuma nota corresponde à busca e aos filtros atuais.</span></div></td></tr>`;
+  } else if (active) {
+    els.invoicesBody.innerHTML = rows.map((invoice) => {
+      const status = invoiceStatus(invoice);
+      const hasRange = Number(invoice.itemMaxUnitPrice) > Number(invoice.itemMinUnitPrice) && Number(invoice.itemMinUnitPrice) > 0;
+      return `
+        <tr class="invoice-row" data-chave="${escapeHtml(invoice.chave)}">
+          <td>
+            <button class="invoice-open" type="button" aria-label="Abrir nota ${escapeHtml(invoice.numero || invoice.chave)}">${escapeHtml(invoice.numero || '—')}</button>
+            <span class="desc-extra">série ${escapeHtml(invoice.serie || '—')}</span>
+          </td>
+          <td>
+            <span class="invoice-supplier" title="${escapeHtml(invoice.emitente)}">${escapeHtml(invoice.emitente || 'Emitente sem nome')}</span>
+            <span class="desc-extra">${escapeHtml(invoice.cnpj ? formatCnpj(invoice.cnpj) : invoice.uf || '—')}${invoice.uf ? ` · ${escapeHtml(invoice.uf)}` : ''}</span>
+          </td>
+          <td class="date-cell">${formatDate(invoice.dataEmissao)}</td>
+          <td class="num">${formatNumber(invoice.itemQuantity)}<small> ${escapeHtml(invoice.itemUnit || '')}</small></td>
+          <td class="num value-cell">${formatCurrency(invoice.itemUnitPrice)}${hasRange ? `<span class="desc-extra">${formatCurrency(invoice.itemMinUnitPrice)} – ${formatCurrency(invoice.itemMaxUnitPrice)}</span>` : ''}</td>
+          <td class="num value-cell">${formatCurrency(invoice.itemValue)}</td>
+          <td><span class="invoice-status ${status.className}" title="${escapeHtml(invoice.motivoStatus || '')}">${escapeHtml(status.label)}</span></td>
+        </tr>`;
+    }).join('');
   } else {
     els.invoicesBody.innerHTML = rows.map((invoice) => {
       const status = invoiceStatus(invoice);
@@ -732,6 +871,7 @@ function renderInvoiceList(data) {
     }).join('');
   }
 
+  renderProductFilterUI(data.item, rows);
   const start = data.total === 0 ? 0 : (data.page - 1) * data.pageSize + 1;
   const end = Math.min(data.page * data.pageSize, data.total);
   els.invoicePageSummary.textContent = data.total === 0 ? 'Nenhuma nota' : `Mostrando ${start}–${end} de ${formatNumber(data.total, 0)} notas`;
@@ -749,6 +889,11 @@ async function loadInvoices() {
     if (state.filters[key]) params.set(key, state.filters[key]);
   }
   if (state.invoiceQuery) params.set('q', state.invoiceQuery);
+  if (state.productFilter) {
+    if (state.productFilter.code) params.set('itemCode', state.productFilter.code);
+    if (state.productFilter.description) params.set('itemDescription', state.productFilter.description);
+    params.set('itemMode', state.productFilter.mode);
+  }
   params.set('page', String(state.invoicePage));
   params.set('pageSize', '10');
 
@@ -1081,7 +1226,9 @@ function clearFilters() {
   state.filters = { ...defaultFilters, pageSize: 10 };
   state.invoicePage = 1;
   state.invoiceQuery = '';
+  state.productFilter = null;
   els.invoiceSearch.value = '';
+  renderProductFilterUI(null);
   syncControls();
   loadDashboard();
 }
@@ -1466,6 +1613,8 @@ function bindEvents() {
   els.groupBy.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-group]');
     if (!button || button.dataset.group === state.filters.groupBy) return;
+    state.productFilter = null;
+    renderProductFilterUI(null);
     state.filters.groupBy = button.dataset.group;
     state.filters.page = 1;
     state.filters.sort = 'valor';
@@ -1476,10 +1625,27 @@ function bindEvents() {
 
   els.clear.addEventListener('click', clearFilters);
   els.resultsClear.addEventListener('click', clearFilters);
+  els.clearProductFilter.addEventListener('click', clearProductFilter);
 
   els.quickDates.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-range]');
     if (button) applyQuickRange(button.dataset.range);
+  });
+
+  els.groupsBody.addEventListener('click', (event) => {
+    if (event.target.closest('button[data-sort]')) return;
+    const row = event.target.closest('tr[data-group-index]');
+    if (!row || !state.dashboard?.groups?.rows) return;
+    const product = state.dashboard.groups.rows[Number(row.dataset.groupIndex)];
+    if (product) applyProductFilter({ ...product, mode: state.filters.groupBy });
+  });
+  els.groupsBody.addEventListener('keydown', (event) => {
+    if (!['Enter', ' '].includes(event.key)) return;
+    const row = event.target.closest('tr[data-group-index]');
+    if (!row || !state.dashboard?.groups?.rows) return;
+    event.preventDefault();
+    const product = state.dashboard.groups.rows[Number(row.dataset.groupIndex)];
+    if (product) applyProductFilter({ ...product, mode: state.filters.groupBy });
   });
 
   $('#groups-table').addEventListener('click', (event) => {
@@ -1513,7 +1679,12 @@ function bindEvents() {
   for (const container of [els.topQuantity, els.topValue]) {
     container.addEventListener('click', (event) => {
       const button = event.target.closest('.js-filter-item');
-      if (button?.dataset.search) setSearchTerm(button.dataset.search);
+      if (!button) return;
+      applyProductFilter({
+        codigo: button.dataset.productCode,
+        descricao: button.dataset.productDescription,
+        mode: button.dataset.productMode,
+      });
     });
   }
 
