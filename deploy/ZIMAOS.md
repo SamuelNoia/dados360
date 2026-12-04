@@ -129,8 +129,11 @@ curl -fsSL https://raw.githubusercontent.com/SamuelNoia/dados360/main/install/do
 sudo sh /tmp/dados360-update.sh
 ```
 
-O script baixa `latest`, recria o container e preserva `/DATA/AppData/dados360`.
-Ele não depende do botão “Atualizar” do painel, que apenas recarrega os XMLs.
+O script baixa `latest`, detecta o compose interno do app ZimaOS e recria o
+container pelo próprio compose. Assim o tile do aplicativo continua funcionando,
+os labels são preservados e os dados em `/DATA/AppData/dados360` não são movidos
+para o trash. Ele não depende do botão “Atualizar” do painel, que apenas recarrega
+os XMLs.
 
 ## Segurança
 

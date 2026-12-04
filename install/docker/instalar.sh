@@ -85,6 +85,14 @@ fi
 command -v docker >/dev/null 2>&1 || erro "Docker nao encontrado. Use o ZimaOS ou instale o Docker Engine."
 docker info >/dev/null 2>&1 || erro "Sem permissao no Docker. Rode com sudo."
 
+# No ZimaOS o app e gerenciado por um compose interno. Atualizar por esse
+# arquivo preserva os labels e o tile do aplicativo, em vez de deixar um
+# container manual "orfao" no painel.
+APP_COMPOSE=""
+if [ "$NOME" = "dados360" ] && [ -d /DATA/.casaos/apps ] && docker compose version >/dev/null 2>&1; then
+  APP_COMPOSE="$(find /DATA/.casaos/apps -maxdepth 3 -type f -name 'docker-compose.yml' -exec grep -l 'samuelnoia/dados360' {} \; 2>/dev/null | head -n 1 || true)"
+fi
+
 EXISTE=0
 OLD_NAME="$NOME"
 if docker inspect "$NOME" >/dev/null 2>&1; then
@@ -153,28 +161,36 @@ if ! docker pull "$IMAGE"; then
   erro "Falha ao baixar $IMAGE. O container anterior nao foi removido."
 fi
 
-if [ "$EXISTE" = "1" ]; then
-  info "Removendo o container anterior $OLD_NAME (dados preservados)..."
-  docker rm -f "$OLD_NAME" >/dev/null
-fi
+if [ -n "$APP_COMPOSE" ]; then
+  info "Aplicativo gerenciado pelo ZimaOS detectado; atualizando pelo compose..."
+  if [ "$EXISTE" = "1" ]; then
+    docker rm -f "$OLD_NAME" >/dev/null
+  fi
+  docker compose -f "$APP_COMPOSE" up -d --force-recreate >/dev/null
+else
+  if [ "$EXISTE" = "1" ]; then
+    info "Removendo o container anterior $OLD_NAME (dados preservados)..."
+    docker rm -f "$OLD_NAME" >/dev/null
+  fi
 
-info "Subindo o container..."
-docker run -d \
-  --name "$NOME" \
-  --restart unless-stopped \
-  -p "${PORT}:3600" \
-  -e NODE_ENV=production \
-  -e PORT=3600 \
-  -e HOST=0.0.0.0 \
-  -e XML_DATA_DIR=/data/xml \
-  -e IMPORT_DIR=/data/imports \
-  -e TZ="$TZ" \
-  --read-only \
-  --tmpfs /tmp:size=16m \
-  --security-opt no-new-privileges:true \
-  -v "${XML_DIR}:/data/xml:ro" \
-  -v "${IMPORT_DIR}:/data/imports" \
-  "$IMAGE" >/dev/null
+  info "Subindo o container..."
+  docker run -d \
+    --name "$NOME" \
+    --restart unless-stopped \
+    -p "${PORT}:3600" \
+    -e NODE_ENV=production \
+    -e PORT=3600 \
+    -e HOST=0.0.0.0 \
+    -e XML_DATA_DIR=/data/xml \
+    -e IMPORT_DIR=/data/imports \
+    -e TZ="$TZ" \
+    --read-only \
+    --tmpfs /tmp:size=16m \
+    --security-opt no-new-privileges:true \
+    -v "${XML_DIR}:/data/xml:ro" \
+    -v "${IMPORT_DIR}:/data/imports" \
+    "$IMAGE" >/dev/null
+fi
 
 info "Aguardando a aplicacao responder..."
 tentativas=0

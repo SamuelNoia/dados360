@@ -328,8 +328,9 @@ curl -fsSL https://raw.githubusercontent.com/SamuelNoia/dados360/main/install/do
 sudo sh /tmp/dados360-update.sh
 ```
 
-O script baixa a imagem nova, recria o container `dados360` e preserva
-`/DATA/AppData/dados360/xml` e `/DATA/AppData/dados360/imports`.
+O script baixa a imagem nova, identifica o compose interno do app ZimaOS e
+recria o container pelo próprio app. O tile continua funcionando e os dados em
+`/DATA/AppData/dados360/xml` e `/DATA/AppData/dados360/imports` são preservados.
 
 Passo a passo:
 
