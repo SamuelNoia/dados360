@@ -109,26 +109,28 @@ chmod 775 /DATA/AppData/dados360/imports
 
 ## Atualizar
 
-A versão atual é fixada em `ghcr.io/samuelnoia/dados360:1.2.0` para evitar que
-o ZimaOS continue usando uma imagem antiga em cache.
+A imagem usa a tag `latest`, como no Puxador: ao remover o aplicativo e
+instalar novamente, o ZimaOS baixa a versão publicada mais recente.
 
-Se o modal ainda mostrar **“Máximo de 20 arquivos por envio”**, o container
-antigo continua rodando. Nesse caso:
+Se a tela ainda mostrar a versão antiga:
 
 1. No ZimaOS, abra o Dados360 e **remova o aplicativo/container**.
 2. Confirme que os volumes externos `/DATA/AppData/dados360/xml` e
    `/DATA/AppData/dados360/imports` permanecem no disco.
-3. Importe novamente o YAML atualizado (ou use **Atualizar/Reinstalar**).
-4. Confirme no rodapé do painel **v1.2.0**, no modal o texto
-   **“Até 1.000 arquivos e 250 MB por envio”** e abra uma nota em **Notas fiscais**.
+3. Importe novamente o YAML atualizado e instale.
+4. Abra o painel e pressione **Ctrl + Shift + R** para limpar o cache do navegador.
+5. Confirme no rodapé **v1.2.0**, o limite de **1.000 arquivos** e a seção
+   **Notas fiscais** com notas clicáveis.
 
-Também é possível forçar o download no terminal do ZimaOS:
+**Atualização por um comando (recomendado):**
 
 ```bash
-docker pull ghcr.io/samuelnoia/dados360:1.2.0
+curl -fsSL https://raw.githubusercontent.com/SamuelNoia/dados360/main/install/docker/atualizar.sh -o /tmp/dados360-update.sh
+sudo sh /tmp/dados360-update.sh
 ```
 
-O volume de XMLs e as importações são preservados durante a atualização.
+O script baixa `latest`, recria o container e preserva `/DATA/AppData/dados360`.
+Ele não depende do botão “Atualizar” do painel, que apenas recarrega os XMLs.
 
 ## Segurança
 

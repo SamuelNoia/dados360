@@ -16,7 +16,8 @@ name: dados360
 
 services:
   dados360:
-    image: ghcr.io/samuelnoia/dados360:1.2.0
+    image: ghcr.io/samuelnoia/dados360:latest
+    container_name: dados360
     restart: unless-stopped
     network_mode: bridge
     ports:

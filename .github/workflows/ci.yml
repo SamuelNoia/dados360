@@ -42,10 +42,14 @@ jobs:
             sudo apt-get install -y shellcheck
           fi
           bash -n install.sh
-          shellcheck install.sh
+          sh -n install/docker/instalar.sh install/docker/atualizar.sh install/docker/desinstalar.sh
+          shellcheck install.sh install/docker/instalar.sh install/docker/atualizar.sh install/docker/desinstalar.sh
 
       - name: Dry-run Linux
-        run: bash install.sh --dry-run --xml-dir "$PWD/data/xml"
+        run: |
+          bash install.sh --dry-run --xml-dir "$PWD/data/xml"
+          sh install/docker/instalar.sh --help >/dev/null
+          sh install/docker/atualizar.sh --help >/dev/null
 
       - name: Validar YAMLs
         run: |
@@ -67,6 +71,11 @@ jobs:
           $errors = $null
           [System.Management.Automation.Language.Parser]::ParseFile(
             (Join-Path $env:GITHUB_WORKSPACE "install.ps1"),
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $env:GITHUB_WORKSPACE "install\windows\atualizar-windows.ps1"),
             [ref]$tokens,
             [ref]$errors
           ) | Out-Null

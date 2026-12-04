@@ -109,6 +109,16 @@ Os instaladores são idempotentes: podem ser executados novamente para atualizar
 
 **Requisitos:** Windows 10/11, PowerShell 5.1+, internet. Se o Docker Desktop ainda não estiver instalado, execute o PowerShell **como Administrador** para permitir a instalação via `winget`.
 
+No Explorer, use os atalhos da raiz:
+
+| Ação | Arquivo |
+| --- | --- |
+| Instalar | `INSTALAR.cmd` |
+| Atualizar mantendo dados | `ATUALIZAR.cmd` |
+| Desinstalar mantendo dados | `DESINSTALAR.cmd` |
+
+O `ATUALIZAR.cmd` baixa o código mais recente do GitHub, preserva `.env`, XMLs e importações e recria o container.
+
 Se você já clonou o repositório:
 
 ```powershell
@@ -151,10 +161,27 @@ Se o Docker Desktop solicitar WSL 2, virtualização ou reinicialização, concl
 
 ### Linux / servidor Docker
 
-**Requisitos:** Linux com `systemd` ou `service`, acesso root/sudo e internet. O script instala Docker Engine e o plugin Compose quando necessário; em servidores que já têm Docker, apenas reutiliza a instalação.
+**Requisitos:** Linux com `systemd` ou `service`, acesso root/sudo e internet.
+
+O script rápido usa a imagem pública e é o mesmo formato do Puxador. Ele pode ser executado novamente para atualizar:
 
 ```bash
-# baixe e execute (recomendado)
+# instalar
+curl -fsSL https://raw.githubusercontent.com/SamuelNoia/dados360/main/install/docker/instalar.sh \
+  -o /tmp/dados360-install.sh
+sudo sh /tmp/dados360-install.sh
+
+# atualizar (baixa a imagem mais nova e preserva os dados)
+curl -fsSL https://raw.githubusercontent.com/SamuelNoia/dados360/main/install/docker/atualizar.sh \
+  -o /tmp/dados360-update.sh
+sudo sh /tmp/dados360-update.sh
+```
+
+Em ZimaOS/CasaOS ele detecta `/DATA/AppData/dados360` automaticamente.
+
+Se quiser que o próprio servidor instale o Docker Engine e o Compose quando necessário, use o instalador completo:
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/SamuelNoia/dados360/main/install.sh \
   -o /tmp/dados360-install.sh
 sudo bash /tmp/dados360-install.sh --xml-dir /srv/dados360/xml --port 3600
@@ -281,7 +308,7 @@ O ZimaOS aceita aplicativos personalizados via YAML. O arquivo pronto é
 A imagem é pública no GHCR — **não é necessário compilar nada no NAS**:
 
 ```text
-ghcr.io/samuelnoia/dados360:1.2.0
+ghcr.io/samuelnoia/dados360:latest
 ```
 
 YAML direto para importar no ZimaOS:
@@ -289,6 +316,20 @@ YAML direto para importar no ZimaOS:
 ```text
 https://raw.githubusercontent.com/SamuelNoia/dados360/main/deploy/dados360-zimaos.yaml
 ```
+
+O YAML usa a tag `latest`: para atualizar, **remova o aplicativo e instale
+novamente**. Depois use `Ctrl + Shift + R` no navegador.
+
+Alternativa mais rápida pelo terminal do ZimaOS, sem depender do botão
+“Atualizar” do painel:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/SamuelNoia/dados360/main/install/docker/atualizar.sh -o /tmp/dados360-update.sh
+sudo sh /tmp/dados360-update.sh
+```
+
+O script baixa a imagem nova, recria o container `dados360` e preserva
+`/DATA/AppData/dados360/xml` e `/DATA/AppData/dados360/imports`.
 
 Passo a passo:
 
@@ -306,10 +347,8 @@ volumes:
 ```
 
 A pasta `imports` é gravável e precisa pertencer ao UID `1000` (usuário do
-container). O guia completo está em [`deploy/ZIMAOS.md`](deploy/ZIMAOS.md).
-
-O guia completo, incluindo permissões, troca de porta, atualização e solução de
-problemas, está em [`deploy/ZIMAOS.md`](deploy/ZIMAOS.md).
+container). O guia completo, incluindo permissões, troca de porta, atualização e
+solução de problemas, está em [`deploy/ZIMAOS.md`](deploy/ZIMAOS.md).
 
 ## Usar sua pasta de XMLs
 
@@ -541,8 +580,15 @@ curl -OJ "http://localhost:3600/api/export.csv?groupBy=descricao&from=2026-05-01
 
 ```text
 .
+├── INSTALAR.cmd                # atalho Windows: instalar
+├── ATUALIZAR.cmd               # atalho Windows: atualizar mantendo dados
+├── DESINSTALAR.cmd             # atalho Windows: remover container
 ├── install.ps1                 # instalador Windows + Docker Desktop
-├── install.sh                  # instalador Linux + Docker Engine
+├── install.sh                  # instalador Linux + Docker Engine (avançado)
+├── install/
+│   ├── docker/                 # instalar, atualizar e desinstalar no Linux/ZimaOS
+│   ├── windows/                # atualizador Windows
+│   └── README.md
 ├── server.js                   # bootstrap, leitura inicial e shutdown gracioso
 ├── src/
 │   ├── app.js                  # rotas Express, static e cabeçalhos de segurança
@@ -626,6 +672,15 @@ Recomendações:
 2. Mantenha os XMLs em um volume com backup e permissão restrita; o container só precisa de leitura. Faça backup também de `data/imports`.
 3. Monitore `GET /api/health`; o Compose já possui healthcheck configurado.
 4. Para atualizar:
+
+```bash
+# Windows: ATUALIZAR.cmd
+# Linux/ZimaOS: baixa a imagem publicada e recria o container
+curl -fsSL https://raw.githubusercontent.com/SamuelNoia/dados360/main/install/docker/atualizar.sh -o /tmp/dados360-update.sh
+sudo sh /tmp/dados360-update.sh
+```
+
+Para atualizar a partir do código local:
 
 ```bash
 git pull
