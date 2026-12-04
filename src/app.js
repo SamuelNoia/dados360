@@ -2,13 +2,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import multer from 'multer';
-import { buildCsv, buildDashboard, normalizeFilters } from './analytics.js';
+import { buildCsv, buildDashboard, buildInvoiceList, normalizeFilters } from './analytics.js';
 import { buildTemplateBuffer } from './excel.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, '..', 'public');
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const MAX_IMPORT_FILES = 1_000;
 const MAX_IMPORT_BYTES = 250 * 1024 * 1024;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -85,6 +85,22 @@ export function createApp({ getDataset, reload, importData }) {
     } catch (error) {
       next(error);
     }
+  });
+
+  app.get('/api/invoices', (req, res, next) => {
+    try {
+      res.json(buildInvoiceList(getDataset(), req.query));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/invoices/:chave', (req, res) => {
+    const invoice = getDataset().invoices.find((entry) => entry.chave === req.params.chave);
+    if (!invoice) {
+      return res.status(404).json({ error: 'Nota fiscal não encontrada.' });
+    }
+    return res.json({ invoice });
   });
 
   app.get('/api/groups', (req, res, next) => {

@@ -64,7 +64,7 @@
       </div>
 
       <div class="sidebar-footer">
-        <span>Dados360 · v1.1.0</span>
+        <span>Dados360 · v1.2.0</span>
         <span>Processamento local</span>
       </div>
     </aside>
@@ -386,12 +386,19 @@
         </section>
 
         <section class="panel invoices-panel" id="notas">
-          <header class="panel-head compact">
+          <header class="panel-head invoices-head">
             <div>
-              <span class="section-kicker">Movimento</span>
-              <h2>Notas recentes</h2>
+              <span class="section-kicker">Documentos fiscais</span>
+              <h2>Notas fiscais</h2>
+              <p class="panel-sub" id="invoices-count">Clique em uma nota para abrir a reconstrução completa.</p>
             </div>
-            <span class="panel-sub" id="invoices-count">—</span>
+            <div class="invoices-actions">
+              <div class="invoice-search">
+                <label class="sr-only" for="invoice-search">Buscar nota fiscal</label>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+                <input id="invoice-search" type="search" autocomplete="off" placeholder="Nº, fornecedor, CNPJ ou chave…">
+              </div>
+            </div>
           </header>
           <div class="table-wrap">
             <table class="data-table invoices-table">
@@ -402,7 +409,7 @@
                   <th>Emissão</th>
                   <th class="num">Itens</th>
                   <th class="num">Valor da nota</th>
-                  <th class="num">Valor filtrado</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody id="invoices-body">
@@ -410,6 +417,18 @@
               </tbody>
             </table>
           </div>
+          <footer class="table-foot">
+            <span id="invoice-page-summary">—</span>
+            <div class="pagination">
+              <button class="page-btn" id="invoice-prev" type="button" aria-label="Página anterior de notas">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <span id="invoice-page-indicator">1 / 1</span>
+              <button class="page-btn" id="invoice-next" type="button" aria-label="Próxima página de notas">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </div>
+          </footer>
         </section>
 
         <footer class="page-footer">
@@ -492,6 +511,37 @@
           </button>
         </div>
       </footer>
+    </section>
+  </div>
+
+  <div class="modal" id="invoice-modal" hidden>
+    <div class="modal-backdrop" data-invoice-close></div>
+    <section class="modal-dialog invoice-dialog" role="dialog" aria-modal="true" aria-labelledby="invoice-modal-title">
+      <header class="modal-head invoice-toolbar">
+        <div class="modal-heading">
+          <span class="modal-icon invoice-modal-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 12h7M9 16h5"/></svg>
+          </span>
+          <div>
+            <span class="section-kicker">Documento fiscal</span>
+            <h2 id="invoice-modal-title">Detalhes da NF-e</h2>
+          </div>
+        </div>
+        <div class="invoice-toolbar-actions">
+          <button class="btn btn-quiet" id="invoice-print" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6v-7Z"/></svg>
+            <span class="btn-label">Imprimir / PDF</span>
+          </button>
+          <button class="icon-btn modal-close" type="button" data-invoice-close aria-label="Fechar nota fiscal">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </header>
+      <div class="modal-body invoice-modal-body">
+        <div class="invoice-sheet" id="invoice-sheet" aria-live="polite">
+          <div class="invoice-loading">Carregando nota fiscal…</div>
+        </div>
+      </div>
     </section>
   </div>
 

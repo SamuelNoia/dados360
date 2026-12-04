@@ -62,6 +62,13 @@ const state = {
   importFiles: [],
   importBusy: false,
   importLastFocus: null,
+  invoicePage: 1,
+  invoiceQuery: '',
+  invoiceList: null,
+  invoiceController: null,
+  invoiceDetailController: null,
+  invoiceCache: new Map(),
+  invoiceLastFocus: null,
 };
 
 const IMPORT_MAX_FILES = 1_000;
@@ -119,6 +126,15 @@ const els = {
   nextPage: $('#next-page'),
   invoicesBody: $('#invoices-body'),
   invoicesCount: $('#invoices-count'),
+  invoiceSearch: $('#invoice-search'),
+  invoicePageSummary: $('#invoice-page-summary'),
+  invoicePageIndicator: $('#invoice-page-indicator'),
+  invoicePrev: $('#invoice-prev'),
+  invoiceNext: $('#invoice-next'),
+  invoiceModal: $('#invoice-modal'),
+  invoiceSheet: $('#invoice-sheet'),
+  invoicePrint: $('#invoice-print'),
+  invoiceCloseButtons: $$('[data-invoice-close]'),
   exportBtn: $('#export-btn'),
   exportTable: $('#export-table'),
   toast: $('#toast'),
@@ -648,25 +664,348 @@ function renderGroups(data) {
   }
 }
 
-function renderInvoices(data) {
-  const invoices = data.recentInvoices;
-  els.invoicesCount.textContent = `${formatNumber(data.kpis.notas, 0)} ${data.kpis.notas === 1 ? 'nota no filtro' : 'notas no filtro'}`;
-  if (!invoices.length) {
-    els.invoicesBody.innerHTML = '<tr><td colspan="6"><div class="table-empty"><strong>Sem notas</strong><span>Nenhuma nota corresponde aos filtros atuais.</span></div></td></tr>';
+const INVOICE_STATUS = {
+  100: { label: 'Autorizada', className: '' },
+  101: { label: 'Cancelada', className: 'is-cancelled' },
+  110: { label: 'Denegada', className: 'is-cancelled' },
+  301: { label: 'Denegada', className: 'is-cancelled' },
+  302: { label: 'Denegada', className: 'is-cancelled' },
+  IMPORTADO: { label: 'Importada', className: 'is-imported' },
+};
+
+const PAYMENT_TYPES = {
+  '01': 'Dinheiro',
+  '02': 'Cheque',
+  '03': 'Cartão de crédito',
+  '04': 'Cartão de débito',
+  '05': 'Crédito loja',
+  '10': 'Vale alimentação',
+  '11': 'Vale refeição',
+  '12': 'Vale presente',
+  '13': 'Vale combustível',
+  '15': 'Boleto bancário',
+  '16': 'Depósito bancário',
+  '17': 'PIX',
+  '18': 'Transferência bancária',
+  '19': 'Programa de fidelidade',
+  '90': 'Sem pagamento',
+  '99': 'Outro',
+};
+
+const FREIGHT_MODES = {
+  0: 'Contratação por conta do emitente',
+  1: 'Contratação por conta do destinatário',
+  2: 'Contratação por conta de terceiros',
+  9: 'Sem ocorrência de transporte',
+};
+
+function invoiceStatus(invoice) {
+  if (invoice.status === 'IMPORTADO' || invoice.origem === 'excel') {
+    return INVOICE_STATUS.IMPORTADO;
+  }
+  return INVOICE_STATUS[String(invoice.status)] ?? { label: invoice.status ? `Status ${invoice.status}` : 'Sem status', className: '' };
+}
+
+function renderInvoiceList(data) {
+  const rows = data.rows ?? [];
+  els.invoicesCount.textContent = `${formatNumber(data.total, 0)} ${data.total === 1 ? 'nota' : 'notas'} · clique para abrir`;
+  if (rows.length === 0) {
+    els.invoicesBody.innerHTML = '<tr><td colspan="6"><div class="table-empty"><strong>Sem notas</strong><span>Nenhuma nota corresponde à busca e aos filtros atuais.</span></div></td></tr>';
+  } else {
+    els.invoicesBody.innerHTML = rows.map((invoice) => {
+      const status = invoiceStatus(invoice);
+      return `
+        <tr class="invoice-row" data-chave="${escapeHtml(invoice.chave)}">
+          <td>
+            <button class="invoice-open" type="button" aria-label="Abrir nota ${escapeHtml(invoice.numero || invoice.chave)}">${escapeHtml(invoice.numero || '—')}</button>
+            <span class="desc-extra">série ${escapeHtml(invoice.serie || '—')}</span>
+          </td>
+          <td>
+            <span class="invoice-supplier" title="${escapeHtml(invoice.emitente)}">${escapeHtml(invoice.emitente || 'Emitente sem nome')}</span>
+            <span class="desc-extra">${escapeHtml(invoice.cnpj ? formatCnpj(invoice.cnpj) : invoice.uf || '—')}${invoice.uf ? ` · ${escapeHtml(invoice.uf)}` : ''}</span>
+          </td>
+          <td class="date-cell">${formatDate(invoice.dataEmissao)}</td>
+          <td class="num">${formatNumber(invoice.quantidadeItens, 0)}</td>
+          <td class="num value-cell">${formatCurrency(invoice.valorNota)}</td>
+          <td><span class="invoice-status ${status.className}" title="${escapeHtml(invoice.motivoStatus || '')}">${escapeHtml(status.label)}</span></td>
+        </tr>`;
+    }).join('');
+  }
+
+  const start = data.total === 0 ? 0 : (data.page - 1) * data.pageSize + 1;
+  const end = Math.min(data.page * data.pageSize, data.total);
+  els.invoicePageSummary.textContent = data.total === 0 ? 'Nenhuma nota' : `Mostrando ${start}–${end} de ${formatNumber(data.total, 0)} notas`;
+  els.invoicePageIndicator.textContent = `${data.page} / ${Math.max(data.pages, 1)}`;
+  els.invoicePrev.disabled = data.page <= 1;
+  els.invoiceNext.disabled = data.page >= data.pages || data.total === 0;
+}
+
+async function loadInvoices() {
+  if (state.invoiceController) state.invoiceController.abort();
+  const controller = new AbortController();
+  state.invoiceController = controller;
+  const params = new URLSearchParams();
+  for (const key of ['from', 'to', 'emitente', 'uf']) {
+    if (state.filters[key]) params.set(key, state.filters[key]);
+  }
+  if (state.invoiceQuery) params.set('q', state.invoiceQuery);
+  params.set('page', String(state.invoicePage));
+  params.set('pageSize', '10');
+
+  try {
+    const response = await fetch(`/api/invoices?${params}`, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) throw new Error(`Falha ao consultar notas (${response.status}).`);
+    const data = await response.json();
+    state.invoicePage = data.page;
+    state.invoiceList = data;
+    renderInvoiceList(data);
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+    console.error(error);
+    els.invoicesBody.innerHTML = '<tr><td colspan="6"><div class="table-empty"><strong>Falha ao carregar</strong><span>Tente atualizar o painel.</span></div></td></tr>';
+  } finally {
+    if (state.invoiceController === controller) state.invoiceController = null;
+  }
+}
+
+function formatCpf(value) {
+  const digits = String(value ?? '').replace(/\D/g, '');
+  if (digits.length !== 11) return digits || '';
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+}
+
+function formatDocument(cnpj, cpf) {
+  if (cnpj) return `CNPJ ${formatCnpj(cnpj)}`;
+  if (cpf) return `CPF ${formatCpf(cpf)}`;
+  return 'Documento não informado';
+}
+
+function formatAddress(address) {
+  if (!address) return 'Endereço não informado';
+  const line = [
+    [address.logradouro, address.numero].filter(Boolean).join(', '),
+    address.complemento,
+    address.bairro,
+    [address.municipio, address.uf].filter(Boolean).join(' - '),
+  ].filter(Boolean).join(' · ');
+  const cep = address.cep ? `CEP ${String(address.cep).replace(/^(\d{5})(\d{3})$/, '$1-$2')}` : '';
+  return [line, cep].filter(Boolean).join(' · ') || 'Endereço não informado';
+}
+
+function invoiceValue(value, digits = 2) {
+  return formatCurrency(Number(value) || 0);
+}
+
+function renderInvoiceDetail(invoice) {
+  const status = invoiceStatus(invoice);
+  const emitente = invoice.emitente ?? {};
+  const destinatario = invoice.destinatario ?? {};
+  const totals = invoice.totais ?? {};
+  const items = invoice.itens ?? [];
+  const payments = invoice.pagamento ?? [];
+  const duplicatas = invoice.cobranca?.duplicatas ?? [];
+  const volumes = invoice.transporte?.volumes ?? [];
+  const observations = [
+    invoice.informacoesAdicionais?.contribuinte,
+    invoice.informacoesAdicionais?.fisco ? `Fisco: ${invoice.informacoesAdicionais.fisco}` : '',
+  ].filter(Boolean);
+
+  const itemRows = items.map((item) => `
+    <tr>
+      <td><span class="invoice-item-code">${escapeHtml(item.codigo || '—')}</span></td>
+      <td class="invoice-item-desc">
+        ${escapeHtml(item.descricao || '—')}
+        <span class="invoice-item-sub">${escapeHtml(item.ean ? `EAN ${item.ean}` : '')}${item.ncm ? ` · NCM ${formatNcm(item.ncm)}` : ''}${item.cfop ? ` · CFOP ${escapeHtml(item.cfop)}` : ''}</span>
+      </td>
+      <td class="num">${escapeHtml(item.unidade || 'UN')}</td>
+      <td class="num">${formatNumber(item.quantidade, 4)}</td>
+      <td class="num">${invoiceValue(item.valorUnitario, 4)}</td>
+      <td class="num">${invoiceValue(item.valor)}</td>
+    </tr>`).join('');
+
+  const totalRows = [
+    ['Produtos', totals.produtos ?? invoice.valorProdutos],
+    ['Frete', totals.frete ?? invoice.valorFrete],
+    ['Seguro', totals.seguro],
+    ['Desconto', totals.desconto ?? invoice.valorDesconto],
+    ['ICMS', totals.icms ?? invoice.valorIcms],
+    ['IPI', totals.ipi],
+    ['PIS', totals.pis],
+    ['COFINS', totals.cofins],
+    ['Outras despesas', totals.outrasDespesas],
+    ['Valor da nota', totals.nota ?? invoice.valorNota],
+  ].filter(([label, value]) => label === 'Produtos' || label === 'Valor da nota' || Number(value ?? 0) !== 0);
+
+  const paymentRows = payments.length
+    ? payments.map((payment) => `<p><strong>${escapeHtml(payment.descricao || PAYMENT_TYPES[payment.tipo] || payment.tipo || 'Forma não informada')}</strong> · ${invoiceValue(payment.valor)}</p>`).join('')
+    : '<p>Forma de pagamento não informada no XML.</p>';
+
+  const cobrancaRows = duplicatas.length
+    ? duplicatas.slice(0, 8).map((dup) => `<p><strong>${escapeHtml(dup.numero || 'Duplicata')}</strong> · venc. ${formatDate(dup.vencimento)} · ${invoiceValue(dup.valor)}</p>`).join('')
+    : '<p>Sem duplicatas informadas no XML.</p>';
+
+  const volumeText = volumes.length
+    ? volumes.map((volume) => `${formatNumber(volume.quantidade, 0)} ${escapeHtml(volume.especie || 'volume(s)')}${volume.pesoBruto ? ` · ${formatNumber(volume.pesoBruto, 3)} kg bruto` : ''}`).join(' · ')
+    : 'Sem volumes informados.';
+
+  const transport = invoice.transporte ?? {};
+  const transporter = transport.transportadora ?? {};
+  const observationsHtml = observations.length
+    ? observations.map((entry) => `<p>${escapeHtml(entry)}</p>`).join('')
+    : '<p>Nenhuma observação informada no XML.</p>';
+
+  els.invoiceSheet.innerHTML = `
+    <article class="invoice-doc">
+      <header class="invoice-doc-head">
+        <div>
+          <span class="invoice-doc-kicker">Representação gerencial · NF-e</span>
+          <h1>NF-e nº ${escapeHtml(invoice.numero || '—')}</h1>
+          <p>Série ${escapeHtml(invoice.serie || '—')} · Modelo ${escapeHtml(invoice.modelo || '55')} · ${escapeHtml(invoice.naturezaOperacao || 'Natureza não informada')}</p>
+        </div>
+        <div class="invoice-doc-status ${status.className}">
+          <strong>${escapeHtml(status.label)}</strong>
+          <small>${escapeHtml(invoice.status || 'SEM STATUS')}</small>
+        </div>
+      </header>
+
+      <div class="invoice-key-line">
+        <span>Chave de acesso</span>
+        <code>${escapeHtml(invoice.chave || '—')}</code>
+        <button type="button" data-copy-invoice-key>Copiar</button>
+      </div>
+
+      <div class="invoice-meta-grid">
+        <div><span>Emissão</span><strong>${formatDate(invoice.dataEmissao)}</strong></div>
+        <div><span>Saída / autorização</span><strong>${formatDate(invoice.dataSaida || invoice.dataAutorizacao)}</strong></div>
+        <div><span>Itens</span><strong>${formatNumber(items.length, 0)}</strong></div>
+        <div><span>Valor da nota</span><strong>${invoiceValue(invoice.valorNota)}</strong></div>
+      </div>
+
+      <div class="invoice-parties">
+        <section class="invoice-party">
+          <h3>Emitente / fornecedor</h3>
+          <strong>${escapeHtml(emitente.nome || 'Não informado')}</strong>
+          <p>${escapeHtml(formatDocument(emitente.cnpj, emitente.cpf))}${emitente.ie ? ` · IE ${escapeHtml(emitente.ie)}` : ''}</p>
+          <p class="invoice-party-address">${escapeHtml(formatAddress(emitente.endereco))}</p>
+        </section>
+        <section class="invoice-party">
+          <h3>Destinatário / comprador</h3>
+          <strong>${escapeHtml(destinatario.nome || 'Não informado')}</strong>
+          <p>${escapeHtml(formatDocument(destinatario.cnpj, destinatario.cpf))}${destinatario.ie ? ` · IE ${escapeHtml(destinatario.ie)}` : ''}</p>
+          <p class="invoice-party-address">${escapeHtml(formatAddress(destinatario.endereco))}</p>
+        </section>
+      </div>
+
+      <section class="invoice-block invoice-items-block">
+        <div class="invoice-section-title">
+          <h3>Itens da nota</h3>
+          <span>${formatNumber(items.length, 0)} ${items.length === 1 ? 'item' : 'itens'}</span>
+        </div>
+        <div class="invoice-table-wrap">
+          <table class="invoice-items-table">
+            <thead>
+              <tr><th>Código</th><th>Descrição</th><th class="num">Un.</th><th class="num">Qtd.</th><th class="num">Vlr. unit.</th><th class="num">Total</th></tr>
+            </thead>
+            <tbody>${itemRows || '<tr><td colspan="6"><div class="invoice-empty">Nenhum item nesta nota.</div></td></tr>'}</tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="invoice-lower-grid">
+        <section class="invoice-block invoice-observations">
+          <h3>Observações do XML</h3>
+          ${observationsHtml}
+        </section>
+        <section class="invoice-block invoice-totals">
+          <h3>Totais</h3>
+          ${totalRows.map(([label, value]) => `<div class="invoice-total-row"><span>${escapeHtml(label)}</span><span>${invoiceValue(value)}</span></div>`).join('')}
+        </section>
+      </div>
+
+      <div class="invoice-extra-grid">
+        <section class="invoice-block">
+          <h3>Pagamento</h3>
+          ${paymentRows}
+        </section>
+        <section class="invoice-block">
+          <h3>Cobrança</h3>
+          ${cobrancaRows}
+        </section>
+        <section class="invoice-block">
+          <h3>Transporte</h3>
+          <p><strong>${escapeHtml(FREIGHT_MODES[transport.modalidadeFrete] ?? 'Modalidade não informada')}</strong></p>
+          <p>${escapeHtml(transporter.nome || 'Transportadora não informada')}${transporter.cnpj ? ` · ${formatCnpj(transporter.cnpj)}` : ''}</p>
+          <p>${volumeText}</p>
+        </section>
+      </div>
+
+      <footer class="invoice-doc-footer">
+        <span><strong>${escapeHtml(invoice.arquivo || 'XML')}</strong>${invoice.origem === 'excel' ? ' · importada por planilha' : ' · NF-e'}</span>
+        <span>Representação gerencial. Não substitui o DANFE nem a validação fiscal.</span>
+      </footer>
+    </article>`;
+
+  els.invoicePrint.disabled = false;
+  els.invoiceSheet.querySelector('[data-copy-invoice-key]')?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(invoice.chave ?? '');
+      toast('Chave da NF-e copiada.');
+    } catch {
+      toast('Não foi possível copiar a chave.', 'error');
+    }
+  });
+}
+
+async function openInvoiceModal(chave) {
+  if (!chave) return;
+  state.invoiceLastFocus = document.activeElement;
+  if (state.invoiceDetailController) state.invoiceDetailController.abort();
+  els.invoiceModal.hidden = false;
+  document.body.classList.add('modal-open');
+  els.invoicePrint.disabled = true;
+  const invoiceDialog = els.invoiceModal.querySelector('.invoice-dialog');
+  if (invoiceDialog) invoiceDialog.scrollTop = 0;
+  els.invoiceSheet.innerHTML = '<div class="invoice-loading">Carregando nota fiscal…</div>';
+  window.requestAnimationFrame(() => els.invoiceCloseButtons[0]?.focus());
+
+  if (state.invoiceCache.has(chave)) {
+    renderInvoiceDetail(state.invoiceCache.get(chave));
     return;
   }
-  els.invoicesBody.innerHTML = invoices.map((invoice) => `
-    <tr>
-      <td><span class="invoice-number">${escapeHtml(invoice.numero || '—')}<small>série ${escapeHtml(invoice.serie || '—')}</small></span></td>
-      <td>
-        <span class="invoice-supplier" title="${escapeHtml(invoice.emitente)}">${escapeHtml(invoice.emitente || 'Emitente sem nome')}</span>
-        <span class="desc-extra">${escapeHtml(invoice.uf || '—')} · ${escapeHtml(invoice.chave?.slice(-8) || '')}</span>
-      </td>
-      <td class="date-cell">${formatDate(invoice.dataEmissao)}</td>
-      <td class="num">${formatNumber(invoice.itens, 0)}</td>
-      <td class="num value-cell">${formatCurrency(invoice.valorNota)}</td>
-      <td class="num">${formatCurrency(invoice.valorFiltrado)}</td>
-    </tr>`).join('');
+
+  const controller = new AbortController();
+  state.invoiceDetailController = controller;
+  try {
+    const response = await fetch(`/api/invoices/${encodeURIComponent(chave)}`, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || `Falha ao abrir a nota (${response.status}).`);
+    state.invoiceCache.set(chave, payload.invoice);
+    renderInvoiceDetail(payload.invoice);
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+    console.error(error);
+    els.invoiceSheet.innerHTML = `<div class="invoice-error">${escapeHtml(error.message || 'Não foi possível carregar a nota fiscal.')}</div>`;
+  } finally {
+    if (state.invoiceDetailController === controller) state.invoiceDetailController = null;
+  }
+}
+
+function closeInvoiceModal() {
+  if (state.invoiceDetailController) {
+    state.invoiceDetailController.abort();
+    state.invoiceDetailController = null;
+  }
+  els.invoiceModal.hidden = true;
+  document.body.classList.remove('modal-open');
+  const focusTarget = state.invoiceLastFocus;
+  state.invoiceLastFocus = null;
+  if (focusTarget instanceof HTMLElement) focusTarget.focus();
 }
 
 function renderResults(data) {
@@ -696,7 +1035,6 @@ function render(data) {
   renderChart(data.monthly);
   renderTopValue(data.topValor);
   renderGroups(data);
-  renderInvoices(data);
   renderResults(data);
   syncControls();
   syncUrl();
@@ -716,6 +1054,7 @@ async function loadDashboard() {
     if (!response.ok) throw new Error(`Falha ao consultar a API (${response.status}).`);
     const data = await response.json();
     render(data);
+    loadInvoices();
   } catch (error) {
     if (error.name === 'AbortError') return;
     console.error(error);
@@ -733,12 +1072,16 @@ async function loadDashboard() {
 
 function applyFilterChange() {
   state.filters.page = 1;
+  state.invoicePage = 1;
   syncControls();
   loadDashboard();
 }
 
 function clearFilters() {
   state.filters = { ...defaultFilters, pageSize: 10 };
+  state.invoicePage = 1;
+  state.invoiceQuery = '';
+  els.invoiceSearch.value = '';
   syncControls();
   loadDashboard();
 }
@@ -997,6 +1340,32 @@ function bindEvents() {
   els.sidebarClose.addEventListener('click', closeSidebar);
   els.navBackdrop.addEventListener('click', closeSidebar);
 
+  let invoiceSearchTimer = null;
+  els.invoiceSearch.addEventListener('input', () => {
+    window.clearTimeout(invoiceSearchTimer);
+    invoiceSearchTimer = window.setTimeout(() => {
+      state.invoiceQuery = els.invoiceSearch.value.trim();
+      state.invoicePage = 1;
+      loadInvoices();
+    }, 320);
+  });
+  els.invoicePrev.addEventListener('click', () => {
+    if (state.invoicePage <= 1) return;
+    state.invoicePage -= 1;
+    loadInvoices();
+  });
+  els.invoiceNext.addEventListener('click', () => {
+    if (state.invoicePage >= (state.invoiceList?.pages ?? 1)) return;
+    state.invoicePage += 1;
+    loadInvoices();
+  });
+  els.invoicesBody.addEventListener('click', (event) => {
+    const row = event.target.closest('tr[data-chave]');
+    if (row) openInvoiceModal(row.dataset.chave);
+  });
+  for (const element of els.invoiceCloseButtons) element.addEventListener('click', closeInvoiceModal);
+  els.invoicePrint.addEventListener('click', () => window.print());
+
   els.importBtn.addEventListener('click', openImportModal);
   els.emptyImport.addEventListener('click', openImportModal);
   for (const element of els.importCloseButtons) element.addEventListener('click', closeImportModal);
@@ -1170,9 +1539,13 @@ function bindEvents() {
         closeImportModal();
         return;
       }
+      if (!els.invoiceModal.hidden) {
+        closeInvoiceModal();
+        return;
+      }
       closeSidebar();
     }
-    if (event.key === '/' && els.importModal.hidden && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+    if (event.key === '/' && els.importModal.hidden && els.invoiceModal.hidden && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
       event.preventDefault();
       els.search.focus();
     }

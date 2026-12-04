@@ -46,7 +46,7 @@ jobs:
           push: true
           tags: |
             ghcr.io/samuelnoia/dados360:latest
-            ghcr.io/samuelnoia/dados360:1.1.0
+            ghcr.io/samuelnoia/dados360:1.2.0
             ghcr.io/samuelnoia/dados360:sha-${{ github.sha }}
           labels: |
             org.opencontainers.image.source=https://github.com/SamuelNoia/dados360

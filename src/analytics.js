@@ -507,6 +507,56 @@ export function buildDashboard(dataset, rawFilters = {}) {
   };
 }
 
+export function buildInvoiceList(dataset, rawFilters = {}) {
+  const filters = normalizeFilters(rawFilters);
+  const query = normalizeText(String(rawFilters.q ?? '').slice(0, 120));
+  const requestedPage = Number.parseInt(rawFilters.page, 10);
+  const requestedPageSize = Number.parseInt(rawFilters.pageSize, 10);
+  const pageSize = Number.isFinite(requestedPageSize) ? clamp(requestedPageSize, 1, 100) : 10;
+
+  const filtered = dataset.invoices.filter((invoice) => {
+    if (!invoiceMatches(invoice, filters)) return false;
+    if (!query) return true;
+    const haystack = normalizeText([
+      invoice.numero,
+      invoice.serie,
+      invoice.chave,
+      invoice.emitente?.nome,
+      invoice.emitente?.fantasia,
+      invoice.emitente?.cnpj,
+      invoice.emitente?.cpf,
+      invoice.emitente?.uf,
+      invoice.emitente?.municipio,
+      invoice.status,
+      invoice.motivoStatus,
+      invoice.informacoesAdicionais?.contribuinte,
+      invoice.informacoesAdicionais?.fisco,
+    ].join(' '));
+    return haystack.includes(query);
+  }).sort((a, b) => parseDate(b.dataEmissao) - parseDate(a.dataEmissao));
+
+  const total = filtered.length;
+  const pages = Math.ceil(total / pageSize) || 1;
+  const page = clamp(Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1, 1, pages);
+  const rows = filtered.slice((page - 1) * pageSize, page * pageSize).map((invoice) => ({
+    chave: invoice.chave,
+    numero: invoice.numero,
+    serie: invoice.serie,
+    dataEmissao: invoice.dataEmissao,
+    emitente: invoice.emitente?.nome ?? '',
+    fantasia: invoice.emitente?.fantasia ?? '',
+    cnpj: invoice.emitente?.cnpj ?? '',
+    uf: invoice.emitente?.uf ?? '',
+    status: invoice.status ?? '',
+    motivoStatus: invoice.motivoStatus ?? '',
+    valorNota: round(invoice.valorNota ?? 0, 2),
+    quantidadeItens: invoice.quantidadeItens ?? invoice.itens?.length ?? 0,
+    origem: invoice.origem ?? 'xml',
+  }));
+
+  return { rows, total, page, pages, pageSize, q: String(rawFilters.q ?? '').trim() };
+}
+
 export function getFilteredGroups(dataset, rawFilters = {}) {
   const filters = normalizeFilters({ ...rawFilters, pageSize: 10_000 });
   const collected = collect(dataset, filters);

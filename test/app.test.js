@@ -41,7 +41,7 @@ test('GET /api/health responde com o estado da base', async () => {
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.status, 'ok');
-  assert.equal(body.version, '1.1.0');
+  assert.equal(body.version, '1.2.0');
   assert.equal(body.dataset.invoices, 1);
   assert.equal(body.dataset.items, 2);
 });
@@ -66,6 +66,26 @@ test('GET /api/export.csv retorna anexo CSV', async () => {
   const bytes = Buffer.from(await response.arrayBuffer());
   assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
   assert.match(bytes.toString('utf8'), /CABO FLEXIVEL 2,5MM AZUL/);
+});
+
+test('GET /api/invoices lista e detalha uma nota', async () => {
+  const listResponse = await fetch(`${baseUrl}/api/invoices?page=1&pageSize=10`);
+  assert.equal(listResponse.status, 200);
+  const list = await listResponse.json();
+  assert.equal(list.total, 1);
+  assert.equal(list.rows[0].numero, '123');
+  assert.equal(list.rows[0].quantidadeItens, 2);
+  assert.equal(list.rows[0].cnpj, '11222333000181');
+
+  const detailResponse = await fetch(`${baseUrl}/api/invoices/35260111222333000181550010000001231000001234`);
+  assert.equal(detailResponse.status, 200);
+  const detail = await detailResponse.json();
+  assert.equal(detail.invoice.emitente.endereco.municipio, 'SAO PAULO');
+  assert.equal(detail.invoice.itens.length, 2);
+  assert.equal(detail.invoice.totais.nota, 680);
+
+  const missing = await fetch(`${baseUrl}/api/invoices/00000000000000000000000000000000000000000000`);
+  assert.equal(missing.status, 404);
 });
 
 test('GET /api/template.xlsx entrega o modelo com instruções', async () => {

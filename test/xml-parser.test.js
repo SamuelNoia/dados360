@@ -33,6 +33,13 @@ test('parseNfeXml extrai cabeçalho, totais e itens da NF-e', async () => {
   assert.equal(invoice.valorNota, 680);
   assert.equal(invoice.valorProdutos, 680);
   assert.equal(invoice.quantidadeItens, 2);
+  assert.equal(invoice.emitente.endereco.logradouro, 'RUA DAS FLORES');
+  assert.equal(invoice.emitente.endereco.cep, '01001000');
+  assert.equal(invoice.destinatario.cnpj, '98765432000198');
+  assert.equal(invoice.totais.produtos, 680);
+  assert.equal(invoice.totais.nota, 680);
+  assert.deepEqual(invoice.pagamento, []);
+  assert.deepEqual(invoice.informacoesAdicionais, { contribuinte: '', fisco: '' });
 
   assert.deepEqual(invoice.itens[0], {
     numeroItem: 1,

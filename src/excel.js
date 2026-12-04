@@ -367,6 +367,7 @@ export async function parseExcelBuffer(buffer, filename = 'planilha.xlsx') {
           dataSaida: '',
           dataAutorizacao: '',
           status: 'IMPORTADO',
+          motivoStatus: 'Importado por planilha',
           origem: 'excel',
           emitente: {
             nome: emitente,
@@ -377,13 +378,69 @@ export async function parseExcelBuffer(buffer, filename = 'planilha.xlsx') {
             uf,
             municipio: '',
             ufNome: uf,
+            endereco: {
+              logradouro: '',
+              numero: '',
+              complemento: '',
+              bairro: '',
+              cep: '',
+              municipio: '',
+              uf,
+              fone: '',
+            },
           },
-          destinatario: { nome: '', cnpj: '', cpf: '', uf: '', municipio: '' },
+          destinatario: {
+            nome: '',
+            cnpj: '',
+            cpf: '',
+            ie: '',
+            uf: '',
+            municipio: '',
+            endereco: {
+              logradouro: '',
+              numero: '',
+              complemento: '',
+              bairro: '',
+              cep: '',
+              municipio: '',
+              uf: '',
+              fone: '',
+            },
+          },
           valorNota: 0,
           valorProdutos: 0,
           valorFrete: 0,
           valorDesconto: 0,
           valorIcms: 0,
+          totais: {
+            baseIcms: 0,
+            icms: 0,
+            icmsDesonerado: 0,
+            fcp: 0,
+            baseIcmsSt: 0,
+            icmsSt: 0,
+            fcpSt: 0,
+            fcpStRetido: 0,
+            produtos: 0,
+            frete: 0,
+            seguro: 0,
+            desconto: 0,
+            ii: 0,
+            ipi: 0,
+            ipiDevolvido: 0,
+            pis: 0,
+            cofins: 0,
+            outrasDespesas: 0,
+            nota: 0,
+          },
+          pagamento: [],
+          cobranca: { fatura: { numero: '', valorOriginal: 0, desconto: 0, valorLiquido: 0 }, duplicatas: [] },
+          transporte: {
+            modalidadeFrete: '',
+            transportadora: { nome: '', cnpj: '', cpf: '', ie: '', endereco: '', municipio: '', uf: '' },
+            volumes: [],
+          },
+          informacoesAdicionais: { contribuinte: '', fisco: '' },
           itens: [],
           quantidadeItens: 0,
         });
@@ -411,6 +468,8 @@ export async function parseExcelBuffer(buffer, filename = 'planilha.xlsx') {
       invoice.quantidadeItens = invoice.itens.length;
       invoice.valorProdutos = round(invoice.valorProdutos + valorTotal, 2);
       invoice.valorNota = invoice.valorProdutos;
+      invoice.totais.produtos = invoice.valorProdutos;
+      invoice.totais.nota = invoice.valorNota;
     } catch (error) {
       errors.push({ file: filename, row: rowNumber, message: error.message });
     }
@@ -594,7 +653,7 @@ export async function buildTemplateBuffer() {
 
   instructions.mergeCells(`A${row + 1}:C${row + 1}`);
   const footer = instructions.getCell(`A${row + 1}`);
-  footer.value = 'Dados360 · modelo v1.1.0 · https://github.com/SamuelNoia/dados360';
+  footer.value = 'Dados360 · modelo v1.2.0 · https://github.com/SamuelNoia/dados360';
   footer.font = { name: 'Segoe UI', size: 9, italic: true, color: { argb: 'FF7A879B' } };
   footer.alignment = { horizontal: 'right' };
 

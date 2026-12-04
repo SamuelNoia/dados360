@@ -41,6 +41,7 @@ Painel de inteligência de compras que lê XMLs de NF-e, consolida os itens e tr
 - **Base detalhada** — tabela paginada e ordenável por quantidade, valor, preço médio, notas e última compra.
 - **Importação pelo painel** — botão para enviar vários XMLs de NF-e e planilhas `.xlsx`, com persistência, deduplicação e relatório de linhas ignoradas.
 - **Modelo Excel com instruções** — planilha pronta com abas Instruções, Dados e Exemplo, disponível dentro do painel.
+- **Notas fiscais navegáveis** — lista paginada e pesquisável; ao clicar na nota, abre a reconstrução com emitente, destinatário, itens, totais, pagamento, transporte e observações do XML, com impressão/PDF.
 - **Exportação CSV** — respeita todos os filtros ativos, com BOM e separador `;` para abrir direto no Excel em português.
 - **Docker de produção** — imagem Node.js enxuta, container sem root, sistema de arquivos somente leitura e XMLs montados como volume `:ro`.
 - **Interface responsiva** — desktop, tablet e celular, sem dependências de CDN ou serviços externos.
@@ -81,6 +82,24 @@ ficam no volume de importação.
 
 > Para zerar as importações, pare o container e remova `data/imports/imports.json`.
 > Os XMLs da pasta original não são afetados.
+
+## Consultar notas fiscais
+
+A seção **Notas fiscais** lista todas as notas da base com busca por número,
+fornecedor, CNPJ ou chave e paginação. Ao clicar em uma linha, o painel abre uma
+reconstrução gerencial da NF-e com:
+
+- número, série, chave, status e datas;
+- CNPJ/CPF, inscrição estadual e endereço do emitente e do destinatário;
+- itens com código, descrição, NCM, CFOP, unidade, quantidade, valor unitário e total;
+- totais de produtos, frete, desconto, impostos e valor da nota;
+- pagamento, cobrança/duplicatas, transporte e observações do XML;
+- botão **Imprimir / PDF** (usa a impressão do navegador).
+
+A visualização é uma representação gerencial e não substitui o DANFE ou a
+validação fiscal na SEFAZ.
+
+![Reconstrução detalhada de uma NF-e](docs/invoice-detail.png)
 
 ## Instalação em um comando
 
@@ -262,7 +281,7 @@ O ZimaOS aceita aplicativos personalizados via YAML. O arquivo pronto é
 A imagem é pública no GHCR — **não é necessário compilar nada no NAS**:
 
 ```text
-ghcr.io/samuelnoia/dados360:1.1.0
+ghcr.io/samuelnoia/dados360:1.2.0
 ```
 
 YAML direto para importar no ZimaOS:
@@ -402,7 +421,7 @@ O servidor fica em `http://localhost:3600` e recarrega automaticamente com `npm 
 | --- | --- |
 | `npm start` | Sobe o servidor |
 | `npm run dev` | Sobe com reload automático do código |
-| `npm test` | Executa os 34 testes (parser, Excel, importação, dataset, agregações, API e CSV) |
+| `npm test` | Executa os 35 testes (parser, Excel, importação, notas, dataset, agregações, API e CSV) |
 | `npm run test:coverage` | Testes com cobertura nativa do Node.js |
 | `npm run demo` | Gera 120 NF-e fictícias em `data/demo` |
 | `npm run template` | Regenera `templates/modelo-importacao.xlsx` |
@@ -415,7 +434,7 @@ A suíte cobre:
 - leitura recursiva, XML inválido e pasta inexistente;
 - agregação por código, descrição e código + descrição;
 - filtros combinados, paginação, ordenação e top 10;
-- endpoints HTTP, headers de segurança, exportação CSV com BOM e upload multipart;
+- endpoints HTTP, headers de segurança, exportação CSV com BOM, upload multipart e detalhe de NF-e;
 - leitura do modelo Excel, agrupamento de itens, linhas inválidas e persistência/deduplicação das importações;
 - no CI: sintaxe e `--dry-run` do instalador Linux, ShellCheck, parsing e `-DryRun`
   do instalador Windows e validação dos YAMLs de stack e ZimaOS.
@@ -429,6 +448,8 @@ Todas as rotas retornam JSON, exceto o CSV e o modelo `.xlsx`. A API é somente 
 | `GET` | `/api/health` | Status do processo e da base |
 | `GET` | `/api/dashboard` | KPIs, séries, rankings, grupos paginados, notas e opções de filtro |
 | `GET` | `/api/groups` | Apenas o bloco paginado de grupos |
+| `GET` | `/api/invoices` | Lista paginada de notas (`page`, `pageSize`, `q`, `from`, `to`, `emitente`, `uf`) |
+| `GET` | `/api/invoices/:chave` | Reconstrução completa de uma NF-e |
 | `GET` | `/api/template.xlsx` | Modelo Excel com instruções, dados e exemplo |
 | `POST` | `/api/import` | Upload `multipart/form-data` de XMLs e/ou `.xlsx` |
 | `GET` | `/api/export.csv` | CSV dos grupos filtrados |
