@@ -67,6 +67,7 @@ const state = {
   productFilter: null,
   invoiceList: null,
   invoiceController: null,
+  invoiceRequestId: 0,
   invoiceDetailController: null,
   invoiceCache: new Map(),
   invoiceLastFocus: null,
@@ -808,6 +809,7 @@ function applyProductFilter(source) {
   state.invoiceQuery = '';
   els.invoiceSearch.value = '';
   renderProductFilterUI(null);
+  els.invoicesBody.innerHTML = '<tr><td colspan="7"><div class="table-loading">Filtrando notas do produto…</div></td></tr>';
   loadInvoices();
   document.getElementById('notas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -884,6 +886,7 @@ async function loadInvoices() {
   if (state.invoiceController) state.invoiceController.abort();
   const controller = new AbortController();
   state.invoiceController = controller;
+  const requestId = ++state.invoiceRequestId;
   const params = new URLSearchParams();
   for (const key of ['from', 'to', 'emitente', 'uf']) {
     if (state.filters[key]) params.set(key, state.filters[key]);
@@ -904,13 +907,15 @@ async function loadInvoices() {
     });
     if (!response.ok) throw new Error(`Falha ao consultar notas (${response.status}).`);
     const data = await response.json();
+    if (requestId !== state.invoiceRequestId) return;
     state.invoicePage = data.page;
     state.invoiceList = data;
     renderInvoiceList(data);
   } catch (error) {
     if (error.name === 'AbortError') return;
+    if (requestId !== state.invoiceRequestId) return;
     console.error(error);
-    els.invoicesBody.innerHTML = '<tr><td colspan="6"><div class="table-empty"><strong>Falha ao carregar</strong><span>Tente atualizar o painel.</span></div></td></tr>';
+    els.invoicesBody.innerHTML = `<tr><td colspan="${state.productFilter ? 7 : 6}"><div class="table-empty"><strong>Falha ao carregar</strong><span>Tente atualizar o painel.</span></div></td></tr>`;
   } finally {
     if (state.invoiceController === controller) state.invoiceController = null;
   }

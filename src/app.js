@@ -8,7 +8,7 @@ import { buildTemplateBuffer } from './excel.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, '..', 'public');
 
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.3.1';
 const MAX_IMPORT_FILES = 1_000;
 const MAX_IMPORT_BYTES = 250 * 1024 * 1024;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -190,7 +190,12 @@ export function createApp({ getDataset, reload, importData }) {
   app.use(express.static(publicDir, {
     extensions: ['html'],
     etag: true,
-    maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0,
+    maxAge: 0,
+    setHeaders: (res, filePath) => {
+      if (/\.(?:html|js|css)$/i.test(filePath)) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    },
   }));
 
   app.get('/', (_req, res) => {

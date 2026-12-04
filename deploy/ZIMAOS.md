@@ -5,7 +5,7 @@ o YAML pronto [`dados360-zimaos.yaml`](dados360-zimaos.yaml). A imagem é públi
 no GHCR ([pacote](https://github.com/SamuelNoia/dados360/pkgs/container/dados360)),
 então o NAS não precisa compilar nada.
 
-A versão atual é **1.3.0**, com importação de até **1.000 arquivos** por envio,
+A versão atual é **1.3.1**, com importação de até **1.000 arquivos** por envio,
 reconstrução completa da NF-e e comparação de preços por produto.
 
 Arquivo para download/importação:
@@ -126,7 +126,7 @@ os labels são preservados e os dados em `/DATA/AppData/dados360` não são movi
 para o trash. Ele não depende do botão “Atualizar” do painel, que apenas recarrega
 os XMLs.
 
-Depois use **Ctrl + Shift + R** no navegador e confirme no rodapé **v1.3.0**, o
+Depois use **Ctrl + Shift + R** no navegador e confirme no rodapé **v1.3.1**, o
 limite de **1.000 arquivos** e a seção **Notas fiscais** com notas clicáveis.
 
 Se preferir atualizar pela interface, **não desinstale o app**. Execute apenas:

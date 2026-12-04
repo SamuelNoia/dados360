@@ -81,7 +81,7 @@ x-casaos:
   architectures:
     - amd64
     - arm64
-  version: "1.3.0"
+  version: "1.3.1"
   update_at: "2026-12-04"
   release_notes:
     en_US: Click a unified product to filter the notes and compare purchase prices by supplier.
