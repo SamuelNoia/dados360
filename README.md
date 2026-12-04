@@ -71,7 +71,7 @@ Regras principais do Excel:
 - informe a **Chave da NF-e** (44 dígitos) ou, no mínimo, **Número + Emitente**;
 - **Data de Emissão**, **Emitente**, **Código**, **Descrição** e **Quantidade** são obrigatórios;
 - informe **Valor Total** ou **Valor Unitário**; o outro é calculado;
-- são aceitos até 20 arquivos por envio, 20 MB por arquivo e 50.000 linhas por planilha.
+- são aceitos até **1.000 arquivos** por envio, **250 MB no total**, **20 MB por arquivo** e 50.000 linhas por planilha.
 
 As notas importadas são normalizadas e persistidas em `data/imports/imports.json`
 (ou no volume definido por `IMPORT_DATA_DIR`). Elas sobrevivem a reinícios do
@@ -434,8 +434,9 @@ Todas as rotas retornam JSON, exceto o CSV e o modelo `.xlsx`. A API é somente 
 | `GET` | `/api/export.csv` | CSV dos grupos filtrados |
 | `POST` | `/api/reload` | Relê a pasta de XMLs e as importações persistidas |
 
-O upload usa o campo `files`, aceita até 20 arquivos de 20 MB cada e retorna
-quantas notas/itens foram importados, duplicados e linhas com erro:
+O upload usa o campo `files`, aceita até **1.000 arquivos**, **250 MB no total** e
+**20 MB por arquivo**, e retorna quantas notas/itens foram importados, duplicados
+e linhas com erro:
 
 ```bash
 curl -X POST \

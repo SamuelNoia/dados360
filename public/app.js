@@ -64,8 +64,9 @@ const state = {
   importLastFocus: null,
 };
 
-const IMPORT_MAX_FILES = 20;
+const IMPORT_MAX_FILES = 1_000;
 const IMPORT_MAX_SIZE = 20 * 1024 * 1024;
+const IMPORT_MAX_TOTAL_SIZE = 250 * 1024 * 1024;
 const IMPORT_EXTENSIONS = ['.xml', '.xlsx'];
 
 const els = {
@@ -810,9 +811,11 @@ function addImportFiles(fileList) {
   const incoming = Array.from(fileList ?? []);
   if (incoming.length === 0) return;
   const rejected = [];
+  let totalSize = state.importFiles.reduce((sum, file) => sum + file.size, 0);
+
   for (const file of incoming) {
     if (state.importFiles.length >= IMPORT_MAX_FILES) {
-      rejected.push(`Máximo de ${IMPORT_MAX_FILES} arquivos por envio.`);
+      rejected.push(`Máximo de 1.000 arquivos por envio.`);
       break;
     }
     const extension = importExtension(file.name);
@@ -824,8 +827,15 @@ function addImportFiles(fileList) {
       rejected.push(`${file.name}: maior que 20 MB.`);
       continue;
     }
+    if (totalSize + file.size > IMPORT_MAX_TOTAL_SIZE) {
+      rejected.push('O envio excede o limite total de 250 MB.');
+      break;
+    }
     const duplicate = state.importFiles.some((current) => current.name === file.name && current.size === file.size && current.lastModified === file.lastModified);
-    if (!duplicate) state.importFiles.push(file);
+    if (!duplicate) {
+      state.importFiles.push(file);
+      totalSize += file.size;
+    }
   }
   renderImportFiles();
   if (rejected.length > 0) {

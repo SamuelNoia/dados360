@@ -8,11 +8,15 @@ import { buildTemplateBuffer } from './excel.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, '..', 'public');
 
+const MAX_IMPORT_FILES = 1_000;
+const MAX_IMPORT_BYTES = 250 * 1024 * 1024;
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 20 * 1024 * 1024,
-    files: 20,
+    fileSize: MAX_FILE_BYTES,
+    files: MAX_IMPORT_FILES,
     fields: 10,
   },
   fileFilter: (_req, file, callback) => {
@@ -108,11 +112,19 @@ export function createApp({ getDataset, reload, importData }) {
 
   app.post('/api/import', (req, res, next) => {
     if (!importData) return res.status(501).json({ error: 'Importação não disponível.' });
-    upload.array('files', 20)(req, res, (error) => {
+    const declaredLength = Number(req.headers['content-length']);
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_IMPORT_BYTES) {
+      return res.status(413).json({ error: 'O envio excede o limite total de 250 MB.' });
+    }
+    upload.array('files', MAX_IMPORT_FILES)(req, res, (error) => {
       if (error) return next(error);
       const files = req.files ?? [];
       if (files.length === 0) {
         return res.status(400).json({ error: 'Selecione ao menos um arquivo .xml ou .xlsx.' });
+      }
+      const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
+      if (totalBytes > MAX_IMPORT_BYTES) {
+        return res.status(413).json({ error: 'O envio excede o limite total de 250 MB.' });
       }
       importData(files)
         .then((result) => {
@@ -171,7 +183,7 @@ export function createApp({ getDataset, reload, importData }) {
     if (error instanceof multer.MulterError) {
       const messages = {
         LIMIT_FILE_SIZE: 'Cada arquivo deve ter no máximo 20 MB.',
-        LIMIT_FILE_COUNT: 'Envie no máximo 20 arquivos por vez.',
+        LIMIT_FILE_COUNT: 'Envie no máximo 1.000 arquivos por vez.',
         LIMIT_UNEXPECTED_FILE: 'Campo de upload inválido.',
       };
       const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;

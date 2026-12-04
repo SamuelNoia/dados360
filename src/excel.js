@@ -584,7 +584,7 @@ export async function buildTemplateBuffer() {
   addInstructionRow(instructions, row, 'Datas', 'Use DD/MM/AAAA ou uma célula formatada como data. Evite texto com horário.'); row += 1;
   addInstructionRow(instructions, row, 'Valores', 'Use números, sem R$ e sem separador de milhar. O modelo aceita vírgula decimal.'); row += 1;
   addInstructionRow(instructions, row, 'Duplicidades', 'Uma nota já existente na base não é importada novamente; o painel informa quantas foram ignoradas.'); row += 1;
-  addInstructionRow(instructions, row, 'Limites', 'Até 20 arquivos por envio, 20 MB por arquivo e 50.000 linhas por planilha.'); row += 1;
+  addInstructionRow(instructions, row, 'Limites', 'Até 1.000 arquivos por envio, 250 MB no total, 20 MB por arquivo e 50.000 linhas por planilha.'); row += 1;
   addInstructionRow(instructions, row, 'Privacidade', 'Os dados são gravados no volume de importação do servidor. Não envie XMLs ou planilhas por canais inseguros.'); row += 2;
 
   addSection(instructions, row, 'Formato aceito'); row += 1;

@@ -2166,7 +2166,10 @@ body.modal-open {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  max-height: 230px;
+  padding-right: 3px;
   margin-top: 13px;
+  overflow-y: auto;
 }
 
 .file-row {
