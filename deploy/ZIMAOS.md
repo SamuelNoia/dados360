@@ -5,6 +5,8 @@ o YAML pronto [`dados360-zimaos.yaml`](dados360-zimaos.yaml). A imagem é públi
 no GHCR ([pacote](https://github.com/SamuelNoia/dados360/pkgs/container/dados360)),
 então o NAS não precisa compilar nada.
 
+A versão atual é **1.1.0**, com importação de até **1.000 arquivos** por envio.
+
 Arquivo para download/importação:
 
 ```text
@@ -106,18 +108,26 @@ chmod 775 /DATA/AppData/dados360/imports
 
 ## Atualizar
 
-A imagem `latest` é atualizada pelo workflow **Publicar imagem** do GitHub.
-No ZimaOS:
+A versão atual é fixada em `ghcr.io/samuelnoia/dados360:1.1.0` para evitar que
+o ZimaOS continue usando uma imagem antiga em cache.
 
-1. Abra o aplicativo na App Store.
-2. Use a opção de **atualizar/reinstalar** ou recrie o container.
-3. O volume de XMLs e a configuração são preservados.
+Se o modal ainda mostrar **“Máximo de 20 arquivos por envio”**, o container
+antigo continua rodando. Nesse caso:
 
-Para uma versão fixa, troque no YAML:
+1. No ZimaOS, abra o Dados360 e **remova o aplicativo/container**.
+2. Confirme que os volumes externos `/DATA/AppData/dados360/xml` e
+   `/DATA/AppData/dados360/imports` permanecem no disco.
+3. Importe novamente o YAML atualizado (ou use **Atualizar/Reinstalar**).
+4. Confirme no rodapé do painel **v1.1.0** e no modal o texto
+   **“Até 1.000 arquivos e 250 MB por envio”**.
 
-```yaml
-image: ghcr.io/samuelnoia/dados360:1.0.0
+Também é possível forçar o download no terminal do ZimaOS:
+
+```bash
+docker pull ghcr.io/samuelnoia/dados360:1.1.0
 ```
+
+O volume de XMLs e as importações são preservados durante a atualização.
 
 ## Segurança
 

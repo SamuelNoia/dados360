@@ -8,6 +8,7 @@ import { buildTemplateBuffer } from './excel.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, '..', 'public');
 
+const APP_VERSION = '1.1.0';
 const MAX_IMPORT_FILES = 1_000;
 const MAX_IMPORT_BYTES = 250 * 1024 * 1024;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -66,6 +67,7 @@ export function createApp({ getDataset, reload, importData }) {
     const dataset = getDataset();
     res.json({
       status: 'ok',
+      version: APP_VERSION,
       dataset: {
         invoices: dataset.meta.invoices,
         items: dataset.meta.items,

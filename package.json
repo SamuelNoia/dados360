@@ -1,6 +1,6 @@
 {
   "name": "dados360",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Painel de inteligência de compras a partir de XMLs de NF-e",
   "type": "module",
   "main": "server.js",

@@ -262,7 +262,7 @@ O ZimaOS aceita aplicativos personalizados via YAML. O arquivo pronto é
 A imagem é pública no GHCR — **não é necessário compilar nada no NAS**:
 
 ```text
-ghcr.io/samuelnoia/dados360:latest
+ghcr.io/samuelnoia/dados360:1.1.0
 ```
 
 YAML direto para importar no ZimaOS:

@@ -41,6 +41,7 @@ test('GET /api/health responde com o estado da base', async () => {
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.status, 'ok');
+  assert.equal(body.version, '1.1.0');
   assert.equal(body.dataset.invoices, 1);
   assert.equal(body.dataset.items, 2);
 });

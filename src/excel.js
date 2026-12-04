@@ -594,7 +594,7 @@ export async function buildTemplateBuffer() {
 
   instructions.mergeCells(`A${row + 1}:C${row + 1}`);
   const footer = instructions.getCell(`A${row + 1}`);
-  footer.value = 'Dados360 · modelo v1.0 · https://github.com/SamuelNoia/dados360';
+  footer.value = 'Dados360 · modelo v1.1.0 · https://github.com/SamuelNoia/dados360';
   footer.font = { name: 'Segoe UI', size: 9, italic: true, color: { argb: 'FF7A879B' } };
   footer.alignment = { horizontal: 'right' };
 

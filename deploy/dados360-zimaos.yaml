@@ -16,7 +16,7 @@ name: dados360
 
 services:
   dados360:
-    image: ghcr.io/samuelnoia/dados360:latest
+    image: ghcr.io/samuelnoia/dados360:1.1.0
     restart: unless-stopped
     network_mode: bridge
     ports:
@@ -80,11 +80,11 @@ x-casaos:
   architectures:
     - amd64
     - arm64
-  version: "1.0.0"
+  version: "1.1.0"
   update_at: "2026-12-04"
   release_notes:
-    en_US: Initial public image and ZimaOS package.
-    pt_BR: Imagem pública inicial e pacote para ZimaOS.
+    en_US: Import up to 1,000 files per upload, with a 250 MB total limit.
+    pt_BR: Importação de até 1.000 arquivos por envio, com limite total de 250 MB.
   website: https://github.com/SamuelNoia/dados360
   repo: https://github.com/SamuelNoia/dados360
   docs: https://github.com/SamuelNoia/dados360/blob/main/deploy/ZIMAOS.md
