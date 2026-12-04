@@ -197,11 +197,13 @@ else
     "$IMAGE" >/dev/null
 fi
 
-# O Nginx Proxy Manager mantem o IP antigo do container em cache; sem o reload,
-# dados.local pode responder 502 depois que o container e recriado.
+# O Nginx Proxy Manager mantem o IP antigo do container em cache em alguns
+# workers; um reload simples nao basta. O restart garante que dados.local
+# resolva o novo container sem responder 502 intermitente.
 if docker inspect nginxproxymanager >/dev/null 2>&1; then
-  info "Recarregando o proxy (dados.local)..."
-  docker exec nginxproxymanager nginx -s reload >/dev/null 2>&1 || true
+  info "Reiniciando o proxy (dados.local)..."
+  docker restart nginxproxymanager >/dev/null 2>&1 || true
+  sleep 5
 fi
 
 info "Aguardando a aplicacao responder..."
