@@ -8,7 +8,7 @@ import { buildTemplateBuffer } from './excel.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, '..', 'public');
 
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.1';
 const MAX_IMPORT_FILES = 1_000;
 const MAX_IMPORT_BYTES = 250 * 1024 * 1024;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;

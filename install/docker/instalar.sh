@@ -167,6 +167,7 @@ fi
 
 if [ -n "$APP_COMPOSE" ]; then
   info "Aplicativo gerenciado pelo ZimaOS detectado; atualizando pelo compose..."
+
   if [ "$EXISTE" = "1" ]; then
     docker rm -f "$OLD_NAME" >/dev/null
   fi
@@ -194,6 +195,13 @@ else
     -v "${XML_DIR}:/data/xml:ro" \
     -v "${IMPORT_DIR}:/data/imports" \
     "$IMAGE" >/dev/null
+fi
+
+# O Nginx Proxy Manager mantem o IP antigo do container em cache; sem o reload,
+# dados.local pode responder 502 depois que o container e recriado.
+if docker inspect nginxproxymanager >/dev/null 2>&1; then
+  info "Recarregando o proxy (dados.local)..."
+  docker exec nginxproxymanager nginx -s reload >/dev/null 2>&1 || true
 fi
 
 info "Aguardando a aplicacao responder..."
