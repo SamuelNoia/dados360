@@ -35,7 +35,12 @@ export DADOS360_IMAGE=registry.exemplo.com/dados360:1.0.0
 
 ```bash
 export XML_DATA_DIR=/srv/dados360/xml
+export IMPORT_DATA_DIR=/srv/dados360/imports
 export APP_PORT=3600
+
+sudo mkdir -p "$XML_DATA_DIR" "$IMPORT_DATA_DIR"
+sudo chown -R 1000:1000 "$IMPORT_DATA_DIR"
+chmod 775 "$IMPORT_DATA_DIR"
 
 docker stack deploy -c deploy/dados360-stack.yaml dados360
 docker stack services dados360

@@ -422,7 +422,7 @@ A suíte cobre:
 
 ## API
 
-Todas as rotas retornam JSON, exceto o CSV. A API é somente leitura, com exceção do `reload`.
+Todas as rotas retornam JSON, exceto o CSV e o modelo `.xlsx`. A API é somente leitura, com exceção de `/api/import` e `/api/reload`.
 
 | Método | Rota | Descrição |
 | --- | --- | --- |
