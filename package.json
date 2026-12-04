@@ -1,0 +1,36 @@
+{
+  "name": "dados360",
+  "version": "1.0.0",
+  "description": "Painel de inteligência de compras a partir de XMLs de NF-e",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "demo": "node scripts/generate-demo.mjs",
+    "template": "node scripts/generate-template.mjs",
+    "test": "node --test test",
+    "test:coverage": "node --test --experimental-test-coverage"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "nfe",
+    "dashboard",
+    "compras",
+    "xml",
+    "docker"
+  ],
+  "author": "Samuel Noia",
+  "license": "MIT",
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "express": "^5.1.0",
+    "fast-xml-parser": "^5.2.5",
+    "multer": "^2.5.0"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
+  }
+}

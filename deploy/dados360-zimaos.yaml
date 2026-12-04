@@ -1,0 +1,91 @@
+# Dados360 — instalador YAML para ZimaOS
+#
+# Como usar:
+#   1. Crie /DATA/AppData/dados360/xml e /DATA/AppData/dados360/imports.
+#   2. App Store > Instalar aplicativo personalizado > aba YAML.
+#   3. Cole este arquivo inteiro e clique em Instalar.
+#   4. Abra http://IP-DO-ZIMAOS:3600 e use o botão Importar.
+#
+# Se sua pasta de XMLs estiver em outro caminho, altere a linha
+# /DATA/AppData/dados360/xml:/data/xml:ro abaixo.
+#
+# A imagem é pública no GHCR e já inclui a aplicação pronta; não é necessário
+# construir nada no ZimaOS.
+#
+name: dados360
+
+services:
+  dados360:
+    image: ghcr.io/samuelnoia/dados360:latest
+    restart: unless-stopped
+    network_mode: bridge
+    ports:
+      - target: 3600
+        published: "3600"
+        protocol: tcp
+    environment:
+      NODE_ENV: production
+      PORT: "3600"
+      HOST: 0.0.0.0
+      XML_DATA_DIR: /data/xml
+      IMPORT_DIR: /data/imports
+      TZ: America/Sao_Paulo
+    volumes:
+      - /DATA/AppData/dados360/xml:/data/xml:ro
+      - /DATA/AppData/dados360/imports:/data/imports
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3600/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+x-casaos:
+  id: com.samuelnoia.dados360
+  main: dados360
+  index: /
+  port_map: "3600"
+  scheme: http
+  icon: https://raw.githubusercontent.com/SamuelNoia/dados360/main/docs/icon.png
+  title:
+    en_US: Dados360
+    pt_BR: Dados360
+  tagline:
+    en_US: Purchasing intelligence from NF-e XMLs
+    pt_BR: Inteligência de compras a partir de XMLs de NF-e
+  description:
+    en_US: |-
+      Dashboard for purchasing analysis built from NF-e XML files. Filter items, group by code and/or description, and see the top 10 by quantity and by value.
+    pt_BR: |-
+      Painel de análise de compras a partir de XMLs de NF-e. Filtre itens, agrupe por código e/ou descrição e veja o top 10 por quantidade e por valor.
+  author: Samuel Noia
+  developer: Samuel Noia
+  category: Productivity
+  architectures:
+    - amd64
+    - arm64
+  version: "1.0.0"
+  update_at: "2026-12-04"
+  release_notes:
+    en_US: Initial public image and ZimaOS package.
+    pt_BR: Imagem pública inicial e pacote para ZimaOS.
+  website: https://github.com/SamuelNoia/dados360
+  repo: https://github.com/SamuelNoia/dados360
+  docs: https://github.com/SamuelNoia/dados360/blob/main/deploy/ZIMAOS.md
+  support: https://github.com/SamuelNoia/dados360/issues

@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Testes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci --no-audit --no-fund
+
+      - name: Executar testes
+        run: npm test
+
+  installers:
+    name: Instaladores e YAML
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: ShellCheck
+        run: |
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y shellcheck
+          fi
+          bash -n install.sh
+          shellcheck install.sh
+
+      - name: Dry-run Linux
+        run: bash install.sh --dry-run --xml-dir "$PWD/data/xml"
+
+      - name: Validar YAMLs
+        run: |
+          docker compose config -q
+          docker compose -f deploy/dados360-zimaos.yaml config -q
+          docker stack config -c deploy/dados360-stack.yaml >/dev/null
+
+  windows-installer:
+    name: Instalador Windows
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validar sintaxe PowerShell
+        shell: powershell
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $env:GITHUB_WORKSPACE "install.ps1"),
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
+
+      - name: Dry-run Windows
+        shell: powershell
+        run: |
+          .\install.ps1 -DryRun -NoBrowser -XmlPath (Join-Path $env:GITHUB_WORKSPACE "data\xml")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  docker:
+    name: Imagem Docker
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: docker build -t dados360:ci .

@@ -1,0 +1,44 @@
+name: dados360
+
+services:
+  dados360:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: dados360:latest
+    container_name: dados360
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-3600}:3600"
+    environment:
+      NODE_ENV: production
+      PORT: "3600"
+      HOST: 0.0.0.0
+      XML_DATA_DIR: /data/xml
+      IMPORT_DIR: /data/imports
+      TZ: America/Sao_Paulo
+    volumes:
+      - type: bind
+        source: ${XML_DATA_DIR:-./data/xml}
+        target: /data/xml
+        read_only: true
+      - type: bind
+        source: ${IMPORT_DATA_DIR:-./data/imports}
+        target: /data/imports
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3600/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3

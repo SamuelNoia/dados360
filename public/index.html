@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#081227">
+  <meta name="description" content="Dados360 — painel de inteligência de compras a partir de XMLs de NF-e.">
+  <title>Dados360 | Inteligência de compras</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="loading-bar" id="loading-bar" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Navegação principal">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none">
+            <path d="M20 3.5 34.3 11.8v16.4L20 36.5 5.7 28.2V11.8L20 3.5Z" stroke="currentColor" stroke-width="2.2"/>
+            <path d="M14 15.2h7.2c4 0 6.6 2.3 6.6 5.8 0 3.4-2.6 5.7-6.6 5.7H14v-11.5Z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M14 20.9h6.3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <strong>dados<span>360</span></strong>
+          <small>inteligência de compras</small>
+        </div>
+        <button class="icon-btn sidebar-close" id="sidebar-close" type="button" aria-label="Fechar menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+
+      <nav class="nav">
+        <p class="nav-label">Análise</p>
+        <a class="nav-link is-active" href="#visao-geral">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+          Visão geral
+        </a>
+        <a class="nav-link" href="#rankings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+          Rankings
+        </a>
+        <a class="nav-link" href="#itens">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg>
+          Itens
+        </a>
+        <a class="nav-link" href="#notas">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg>
+          Notas fiscais
+        </a>
+      </nav>
+
+      <div class="sidebar-card">
+        <div class="source-status">
+          <span class="status-dot" id="status-dot"></span>
+          <strong id="status-title">Base conectada</strong>
+        </div>
+        <p id="source-info">Lendo arquivos XML…</p>
+        <button class="sidebar-button" id="reload-btn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9a7 7 0 0 1 11.5-2L20 12M4 12l2.4 5a7 7 0 0 0 11.5-2"/></svg>
+          Recarregar XMLs
+        </button>
+      </div>
+
+      <div class="sidebar-footer">
+        <span>Dados360 · v1.0</span>
+        <span>Processamento local</span>
+      </div>
+    </aside>
+
+    <div class="nav-backdrop" id="nav-backdrop"></div>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <div class="breadcrumb">
+          <span>Painel</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          <strong>Visão geral</strong>
+        </div>
+        <div class="topbar-actions">
+          <span class="last-update" id="last-update">Atualizando…</span>
+          <button class="btn btn-quiet" id="refresh-btn" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9a7 7 0 0 1 11.5-2L20 12M4 12l2.4 5a7 7 0 0 0 11.5-2"/></svg>
+            <span class="btn-label">Atualizar</span>
+          </button>
+          <button class="btn btn-primary" id="import-btn" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
+            <span class="btn-label">Importar</span>
+          </button>
+          <a class="btn btn-quiet" id="export-btn" href="/api/export.csv" download>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+            <span class="btn-label">Exportar CSV</span>
+          </a>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="page-head" id="visao-geral">
+          <div>
+            <span class="eyebrow">NF-e · compras</span>
+            <h1>Visão geral das compras</h1>
+            <p id="page-subtitle">Leia seus XMLs e transforme notas fiscais em decisões de compra.</p>
+          </div>
+          <div class="sync-pill">
+            <span class="sync-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 17V7a2 2 0 0 1 2-2h9l5 5v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M14 5v6h6M8 14h8"/></svg>
+            </span>
+            <div>
+              <strong id="invoice-count">0 notas</strong>
+              <small id="sync-label">aguardando dados</small>
+            </div>
+          </div>
+        </section>
+
+        <div class="data-alert" id="data-alert" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.7 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.7a2 2 0 0 0-3.4 0Z"/></svg>
+          <span id="data-alert-text"></span>
+          <button type="button" id="data-alert-close" aria-label="Fechar aviso">×</button>
+        </div>
+
+        <section class="empty-state" id="empty-base" hidden>
+          <div class="empty-illustration" aria-hidden="true">
+            <svg viewBox="0 0 64 64"><path d="M12 20h40v32H12V20Z"/><path d="M20 12h24v8H20v-8Z"/><path d="M24 34h16M24 42h10"/></svg>
+          </div>
+          <h2>Nenhum dado encontrado</h2>
+          <p>Importe XMLs de NF-e ou uma planilha Excel, ou coloque os arquivos em <code>data/xml</code> e recarregue a base.</p>
+          <div class="empty-actions">
+            <button class="btn btn-primary" id="empty-import-btn" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
+              Importar dados
+            </button>
+            <button class="btn btn-quiet" id="empty-reload-btn" type="button">Recarregar XMLs</button>
+          </div>
+        </section>
+
+        <section class="filters-panel" id="filters-panel" aria-label="Filtros do painel">
+          <div class="filters-head">
+            <div>
+              <span class="section-kicker">Filtros</span>
+              <strong>Refine a análise</strong>
+            </div>
+            <span class="active-filters" id="active-filters" hidden></span>
+          </div>
+
+          <div class="filters-grid">
+            <div class="field field-period">
+              <label for="date-from">Período</label>
+              <div class="date-range">
+                <input type="date" id="date-from" aria-label="Data inicial">
+                <span>até</span>
+                <input type="date" id="date-to" aria-label="Data final">
+              </div>
+            </div>
+            <div class="field">
+              <label for="filter-emitente">Emitente</label>
+              <select id="filter-emitente">
+                <option value="">Todos os fornecedores</option>
+              </select>
+            </div>
+            <div class="field field-xs">
+              <label for="filter-uf">UF</label>
+              <select id="filter-uf">
+                <option value="">Todas</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="filter-ncm">NCM</label>
+              <select id="filter-ncm">
+                <option value="">Todos os NCMs</option>
+              </select>
+            </div>
+            <div class="field field-xs">
+              <label for="filter-cfop">CFOP</label>
+              <select id="filter-cfop">
+                <option value="">Todos</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="filters-bottom">
+            <div class="search-field">
+              <label class="sr-only" for="search-items">Buscar item por código ou descrição</label>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+              <input id="search-items" type="search" autocomplete="off" placeholder="Buscar por código, descrição, EAN ou NCM…">
+              <kbd>/</kbd>
+            </div>
+
+            <div class="group-filter">
+              <span class="group-label">Agrupar por</span>
+              <div class="segmented" id="group-by" role="group" aria-label="Agrupamento dos itens">
+                <button type="button" data-group="codigo" class="is-active">Código</button>
+                <button type="button" data-group="descricao">Descrição</button>
+                <button type="button" data-group="codigo-descricao">Código + descrição</button>
+              </div>
+            </div>
+
+            <button class="btn btn-text" id="clear-filters" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 11v6M14 11v6"/></svg>
+              Limpar
+            </button>
+          </div>
+
+          <div class="quick-dates" id="quick-dates" aria-label="Períodos rápidos">
+            <span>Rápido:</span>
+            <button type="button" data-range="all" class="is-active">Tudo</button>
+            <button type="button" data-range="30">Últimos 30 dias</button>
+            <button type="button" data-range="90">Últimos 90 dias</button>
+            <button type="button" data-range="year">Este ano</button>
+          </div>
+        </section>
+
+        <div class="results-banner" id="results-banner" hidden>
+          <span id="results-banner-text">Nenhum item corresponde aos filtros.</span>
+          <button type="button" id="results-clear">Limpar filtros</button>
+        </div>
+
+        <section class="kpi-grid" id="kpi-grid" aria-label="Indicadores">
+          <article class="kpi-card kpi-primary">
+            <div class="kpi-top">
+              <span class="kpi-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M17 6.5c0-2-2.2-3.5-5-3.5S7 4.5 7 6.5 9.2 10 12 10s5 1.5 5 3.5S14.8 17 12 17s-5-1.5-5-3.5"/></svg>
+              </span>
+              <span class="kpi-label">Valor dos itens</span>
+            </div>
+            <strong class="kpi-value" id="kpi-valor">—</strong>
+            <p>soma de <span id="kpi-linhas">0</span> linhas de item</p>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg>
+              </span>
+              <span class="kpi-label">Quantidade comprada</span>
+            </div>
+            <strong class="kpi-value" id="kpi-quantidade">—</strong>
+            <p>unidades somadas no período</p>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+              </span>
+              <span class="kpi-label">Itens distintos</span>
+            </div>
+            <strong class="kpi-value" id="kpi-itens">—</strong>
+            <p id="kpi-itens-hint">agrupados por código</p>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 12h7M9 16h5"/></svg>
+              </span>
+              <span class="kpi-label">Notas fiscais</span>
+            </div>
+            <strong class="kpi-value" id="kpi-notas">—</strong>
+            <p>com itens no filtro atual</p>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l7-5 7 5v12"/><path d="M9 21v-7h6v7M17 10h4v11"/></svg>
+              </span>
+              <span class="kpi-label">Fornecedores</span>
+            </div>
+            <strong class="kpi-value" id="kpi-fornecedores">—</strong>
+            <p>emitentes distintos</p>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              </span>
+              <span class="kpi-label">Ticket médio</span>
+            </div>
+            <strong class="kpi-value" id="kpi-ticket">—</strong>
+            <p>valor dos itens por nota</p>
+          </article>
+        </section>
+
+        <section class="dashboard-grid" id="rankings">
+          <article class="panel chart-panel">
+            <header class="panel-head">
+              <div>
+                <span class="section-kicker">Evolução</span>
+                <h2>Compras por mês</h2>
+              </div>
+              <div class="chart-total-wrap">
+                <span>Total no período</span>
+                <strong id="chart-total">—</strong>
+              </div>
+            </header>
+            <div class="chart-wrap">
+              <svg id="monthly-chart" class="chart" role="img" aria-label="Gráfico de compras por mês"></svg>
+              <div class="chart-tooltip" id="chart-tooltip" hidden></div>
+            </div>
+            <footer class="chart-foot">
+              <span id="chart-period">—</span>
+              <span class="chart-legend"><i></i> Valor dos itens</span>
+            </footer>
+          </article>
+
+          <article class="panel ranking-panel">
+            <header class="panel-head compact">
+              <div>
+                <span class="section-kicker">Ranking</span>
+                <h2>Top 10 em quantidade</h2>
+              </div>
+              <span class="panel-badge">mais comprados</span>
+            </header>
+            <div class="ranking-list" id="top-quantity-list">
+              <div class="skeleton-list" aria-hidden="true"></div>
+            </div>
+          </article>
+        </section>
+
+        <section class="panel value-panel">
+          <header class="panel-head compact">
+            <div>
+              <span class="section-kicker">Ranking</span>
+              <h2>Top 10 por valor</h2>
+            </div>
+            <span class="panel-badge panel-badge-blue">maior representatividade</span>
+          </header>
+          <div class="value-grid" id="top-value-list">
+            <div class="skeleton-list" aria-hidden="true"></div>
+          </div>
+        </section>
+
+        <section class="panel items-panel" id="itens">
+          <header class="panel-head items-head">
+            <div>
+              <span class="section-kicker">Base detalhada</span>
+              <h2>Itens agrupados</h2>
+              <p class="panel-sub" id="groups-summary">Carregando itens…</p>
+            </div>
+            <div class="items-actions">
+              <span class="group-pill" id="group-pill">por código</span>
+              <a class="btn btn-quiet" id="export-table" href="/api/export.csv" download>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+                CSV
+              </a>
+            </div>
+          </header>
+
+          <div class="table-wrap">
+            <table class="data-table" id="groups-table">
+              <thead>
+                <tr>
+                  <th class="col-code"><button type="button" data-sort="codigo">Código <span class="sort-mark"></span></button></th>
+                  <th class="col-desc"><button type="button" data-sort="descricao">Descrição <span class="sort-mark"></span></button></th>
+                  <th class="col-unit">Un.</th>
+                  <th class="num"><button type="button" data-sort="quantidade">Qtd. <span class="sort-mark"></span></button></th>
+                  <th class="num"><button type="button" data-sort="valor">Valor <span class="sort-mark"></span></button></th>
+                  <th class="num"><button type="button" data-sort="precoMedio">Preço médio <span class="sort-mark"></span></button></th>
+                  <th class="num"><button type="button" data-sort="notas">Notas <span class="sort-mark"></span></button></th>
+                  <th class="num"><button type="button" data-sort="ultimaCompra">Última compra <span class="sort-mark"></span></button></th>
+                </tr>
+              </thead>
+              <tbody id="groups-body">
+                <tr><td colspan="8"><div class="table-loading">Carregando itens…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <footer class="table-foot">
+            <span id="page-summary">—</span>
+            <div class="pagination">
+              <button class="page-btn" id="prev-page" type="button" aria-label="Página anterior">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <span id="page-indicator">1 / 1</span>
+              <button class="page-btn" id="next-page" type="button" aria-label="Próxima página">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </div>
+          </footer>
+        </section>
+
+        <section class="panel invoices-panel" id="notas">
+          <header class="panel-head compact">
+            <div>
+              <span class="section-kicker">Movimento</span>
+              <h2>Notas recentes</h2>
+            </div>
+            <span class="panel-sub" id="invoices-count">—</span>
+          </header>
+          <div class="table-wrap">
+            <table class="data-table invoices-table">
+              <thead>
+                <tr>
+                  <th>Nota</th>
+                  <th>Emitente</th>
+                  <th>Emissão</th>
+                  <th class="num">Itens</th>
+                  <th class="num">Valor da nota</th>
+                  <th class="num">Valor filtrado</th>
+                </tr>
+              </thead>
+              <tbody id="invoices-body">
+                <tr><td colspan="6"><div class="table-loading">Carregando notas…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <footer class="page-footer">
+          <span>Dados360 · painel local de análise de NF-e</span>
+          <span class="privacy-note">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            Seus XMLs não saem deste servidor
+          </span>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal" id="import-modal" hidden>
+    <div class="modal-backdrop" data-import-close></div>
+    <section class="modal-dialog import-dialog" role="dialog" aria-modal="true" aria-labelledby="import-title" aria-describedby="import-description">
+      <header class="modal-head">
+        <div class="modal-heading">
+          <span class="modal-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
+          </span>
+          <div>
+            <span class="section-kicker">Entrada de dados</span>
+            <h2 id="import-title">Importar dados</h2>
+          </div>
+        </div>
+        <button class="icon-btn modal-close" type="button" data-import-close aria-label="Fechar importação">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+
+      <div class="modal-body">
+        <p class="import-description" id="import-description">
+          Adicione XMLs de NF-e ou uma planilha Excel preenchida. Os arquivos são processados e ficam armazenados no servidor.
+        </p>
+
+        <div id="import-form-view">
+          <div class="import-grid">
+            <div class="import-drop" id="import-drop" role="button" tabindex="0" aria-label="Selecionar arquivos XML ou Excel">
+              <input type="file" id="import-input" accept=".xml,.xlsx" multiple hidden>
+              <span class="import-drop-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M4 16.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2.5"/><path d="M12 16V4M7 9l5-5 5 5"/></svg>
+              </span>
+              <strong>Arraste XMLs ou Excel aqui</strong>
+              <span>ou clique para selecionar os arquivos</span>
+              <small>XML da NF-e · XLSX · até 20 MB por arquivo</small>
+            </div>
+
+            <aside class="import-side">
+              <a class="template-card" id="template-link" href="/api/template.xlsx" download>
+                <span class="template-icon" aria-hidden="true">XLSX</span>
+                <span>
+                  <strong>Modelo Excel</strong>
+                  <small>Baixe o arquivo com instruções e exemplo de preenchimento.</small>
+                </span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+              </a>
+              <ul class="import-tips">
+                <li>XMLs são deduplicados pela chave da NF-e.</li>
+                <li>No Excel, cada linha representa um item.</li>
+                <li>Você pode enviar vários arquivos de uma vez.</li>
+              </ul>
+            </aside>
+          </div>
+
+          <div class="import-file-list" id="import-file-list" hidden></div>
+          <p class="import-feedback" id="import-feedback" role="alert" hidden></p>
+        </div>
+
+        <div class="import-result" id="import-result-view" hidden></div>
+      </div>
+
+      <footer class="modal-foot" id="import-footer">
+        <span class="modal-foot-note">Máximo de 20 arquivos por envio.</span>
+        <div class="modal-foot-actions">
+          <button class="btn btn-quiet" id="import-cancel" type="button">Cancelar</button>
+          <button class="btn btn-primary" id="import-submit" type="button" disabled>
+            <span class="btn-label">Importar arquivos</span>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
+        </div>
+      </footer>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

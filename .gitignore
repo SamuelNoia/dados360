@@ -1,0 +1,23 @@
+node_modules/
+npm-debug.log*
+.env
+.env.local
+.DS_Store
+Thumbs.db
+
+# Dados fiscais: nunca versionar XMLs de NF-e
+data/xml/*.xml
+data/xml/*.XML
+data/**/*.xml
+data/**/*.XML
+!data/xml/LEIA-ME.md
+
+# Importações feitas pelo painel (dados de clientes)
+data/imports/
+data/imports/**
+
+# Artefatos locais
+coverage/
+dist/
+*.log
+tmp/

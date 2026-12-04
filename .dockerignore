@@ -1,0 +1,15 @@
+node_modules
+npm-debug.log*
+.git
+.gitignore
+.github
+data
+docs
+test
+coverage
+.env
+*.log
+README.md
+install.ps1
+install.sh
+deploy

@@ -1,0 +1,190 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import multer from 'multer';
+import { buildCsv, buildDashboard, normalizeFilters } from './analytics.js';
+import { buildTemplateBuffer } from './excel.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const publicDir = path.resolve(__dirname, '..', 'public');
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 20 * 1024 * 1024,
+    files: 20,
+    fields: 10,
+  },
+  fileFilter: (_req, file, callback) => {
+    const extension = path.extname(file.originalname).toLowerCase();
+    if (extension !== '.xml' && extension !== '.xlsx') {
+      const error = new Error('Envie somente arquivos .xml (NF-e) ou .xlsx (modelo Excel).');
+      error.statusCode = 400;
+      callback(error);
+      return;
+    }
+    callback(null, true);
+  },
+});
+
+let templatePromise = null;
+function getTemplate() {
+  templatePromise ??= buildTemplateBuffer();
+  return templatePromise;
+}
+
+function securityHeaders(_req, res, next) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  );
+  next();
+}
+
+export function createApp({ getDataset, reload, importData }) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(securityHeaders);
+  app.use(express.json({ limit: '32kb' }));
+
+  app.use((req, res, next) => {
+    if (req.path.startsWith('/api/')) {
+      res.setHeader('Cache-Control', 'no-store');
+    }
+    next();
+  });
+
+  app.get('/api/health', (_req, res) => {
+    const dataset = getDataset();
+    res.json({
+      status: 'ok',
+      dataset: {
+        invoices: dataset.meta.invoices,
+        items: dataset.meta.items,
+        imported: dataset.meta.imported ?? 0,
+        loadedAt: dataset.meta.loadedAt,
+        errorCount: dataset.meta.errors.length,
+      },
+      uptimeSeconds: Math.round(process.uptime()),
+    });
+  });
+
+  app.get('/api/dashboard', (req, res, next) => {
+    try {
+      res.json(buildDashboard(getDataset(), req.query));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/groups', (req, res, next) => {
+    try {
+      const dashboard = buildDashboard(getDataset(), req.query);
+      res.json({
+        filters: dashboard.filters,
+        groups: dashboard.groups,
+        meta: dashboard.meta,
+        total: dashboard.kpis.valor,
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/template.xlsx', async (_req, res, next) => {
+    try {
+      const buffer = await getTemplate();
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', 'attachment; filename="dados360-modelo-importacao.xlsx"');
+      res.send(buffer);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/import', (req, res, next) => {
+    if (!importData) return res.status(501).json({ error: 'Importação não disponível.' });
+    upload.array('files', 20)(req, res, (error) => {
+      if (error) return next(error);
+      const files = req.files ?? [];
+      if (files.length === 0) {
+        return res.status(400).json({ error: 'Selecione ao menos um arquivo .xml ou .xlsx.' });
+      }
+      importData(files)
+        .then((result) => {
+          res.json({
+            status: 'ok',
+            ...result,
+            dataset: getDataset().meta,
+          });
+        })
+        .catch(next);
+      return undefined;
+    });
+  });
+
+  app.get('/api/export.csv', (req, res, next) => {
+    try {
+      const { csv, filename, count } = buildCsv(getDataset(), req.query);
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('X-Dados360-Rows', String(count));
+      res.send(csv);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  let reloading = null;
+  app.post('/api/reload', async (_req, res, next) => {
+    try {
+      if (!reload) return res.status(501).json({ error: 'Recarga não disponível.' });
+      reloading ??= reload().finally(() => {
+        reloading = null;
+      });
+      const dataset = await reloading;
+      res.json({ status: 'ok', dataset: dataset.meta });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Endpoint não encontrado.' });
+  });
+
+  app.use(express.static(publicDir, {
+    extensions: ['html'],
+    etag: true,
+    maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0,
+  }));
+
+  app.get('/', (_req, res) => {
+    res.sendFile(path.join(publicDir, 'index.html'));
+  });
+
+  app.use((error, _req, res, _next) => {
+    if (error instanceof multer.MulterError) {
+      const messages = {
+        LIMIT_FILE_SIZE: 'Cada arquivo deve ter no máximo 20 MB.',
+        LIMIT_FILE_COUNT: 'Envie no máximo 20 arquivos por vez.',
+        LIMIT_UNEXPECTED_FILE: 'Campo de upload inválido.',
+      };
+      const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+      return res.status(status).json({ error: messages[error.code] ?? 'Falha no upload dos arquivos.' });
+    }
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    console.error('[dados360]', error);
+    return res.status(500).json({ error: 'Erro interno ao processar a solicitação.' });
+  });
+
+  return app;
+}
+
+export { normalizeFilters };
