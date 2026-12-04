@@ -317,20 +317,18 @@ YAML direto para importar no ZimaOS:
 https://raw.githubusercontent.com/SamuelNoia/dados360/main/deploy/dados360-zimaos.yaml
 ```
 
-O YAML usa a tag `latest`: para atualizar, **remova o aplicativo e instale
-novamente**. Depois use `Ctrl + Shift + R` no navegador.
-
-Alternativa mais rápida pelo terminal do ZimaOS, sem depender do botão
-“Atualizar” do painel:
+O YAML usa a tag `latest`. **Não remova o aplicativo pelo ZimaOS**: ao
+desinstalar, o ZimaOS move `/DATA/AppData/dados360` para o trash. Atualize pelo
+terminal, que preserva o app e os dados:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/SamuelNoia/dados360/main/install/docker/atualizar.sh -o /tmp/dados360-update.sh
-sudo sh /tmp/dados360-update.sh
+curl -fsSL https://raw.githubusercontent.com/SamuelNoia/dados360/main/install/docker/atualizar.sh -o /DATA/AppData/dados360/atualizar.sh
+sudo sh /DATA/AppData/dados360/atualizar.sh
 ```
 
-O script baixa a imagem nova, identifica o compose interno do app ZimaOS e
-recria o container pelo próprio app. O tile continua funcionando e os dados em
-`/DATA/AppData/dados360/xml` e `/DATA/AppData/dados360/imports` são preservados.
+Depois use `Ctrl + Shift + R` no navegador. O script baixa `latest`, detecta o
+compose interno do app e recria somente o container; o tile continua funcionando
+e os dados em `/DATA/AppData/dados360` são preservados.
 
 Passo a passo:
 
@@ -677,8 +675,9 @@ Recomendações:
 ```bash
 # Windows: ATUALIZAR.cmd
 # Linux/ZimaOS: baixa a imagem publicada e recria o container
-curl -fsSL https://raw.githubusercontent.com/SamuelNoia/dados360/main/install/docker/atualizar.sh -o /tmp/dados360-update.sh
-sudo sh /tmp/dados360-update.sh
+# No ZimaOS, baixe dentro de /DATA/AppData/dados360 (o /tmp pode recusar escrita)
+curl -fsSL https://raw.githubusercontent.com/SamuelNoia/dados360/main/install/docker/atualizar.sh -o /DATA/AppData/dados360/atualizar.sh
+sudo sh /DATA/AppData/dados360/atualizar.sh
 ```
 
 Para atualizar a partir do código local:

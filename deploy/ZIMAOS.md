@@ -109,24 +109,15 @@ chmod 775 /DATA/AppData/dados360/imports
 
 ## Atualizar
 
-A imagem usa a tag `latest`, como no Puxador: ao remover o aplicativo e
-instalar novamente, o ZimaOS baixa a versão publicada mais recente.
-
-Se a tela ainda mostrar a versão antiga:
-
-1. No ZimaOS, abra o Dados360 e **remova o aplicativo/container**.
-2. Confirme que os volumes externos `/DATA/AppData/dados360/xml` e
-   `/DATA/AppData/dados360/imports` permanecem no disco.
-3. Importe novamente o YAML atualizado e instale.
-4. Abra o painel e pressione **Ctrl + Shift + R** para limpar o cache do navegador.
-5. Confirme no rodapé **v1.2.0**, o limite de **1.000 arquivos** e a seção
-   **Notas fiscais** com notas clicáveis.
+A imagem usa a tag `latest`. **Não remova o aplicativo Dados360 pelo ZimaOS**:
+a desinstalação move `/DATA/AppData/dados360` para o trash. Em dezembro/2026
+isso aconteceu com 300 importações; elas foram recuperadas do trash.
 
 **Atualização por um comando (recomendado):**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/SamuelNoia/dados360/main/install/docker/atualizar.sh -o /tmp/dados360-update.sh
-sudo sh /tmp/dados360-update.sh
+curl -fsSL https://raw.githubusercontent.com/SamuelNoia/dados360/main/install/docker/atualizar.sh -o /DATA/AppData/dados360/atualizar.sh
+sudo sh /DATA/AppData/dados360/atualizar.sh
 ```
 
 O script baixa `latest`, detecta o compose interno do app ZimaOS e recria o
@@ -134,6 +125,19 @@ container pelo próprio compose. Assim o tile do aplicativo continua funcionando
 os labels são preservados e os dados em `/DATA/AppData/dados360` não são movidos
 para o trash. Ele não depende do botão “Atualizar” do painel, que apenas recarrega
 os XMLs.
+
+Depois use **Ctrl + Shift + R** no navegador e confirme no rodapé **v1.2.0**, o
+limite de **1.000 arquivos** e a seção **Notas fiscais** com notas clicáveis.
+
+Se preferir atualizar pela interface, **não desinstale o app**. Execute apenas:
+
+```bash
+docker pull ghcr.io/samuelnoia/dados360:latest
+docker rm -f dados360
+```
+
+E clique em **Reinstale** no card do Dados360. O compose será recriado e os
+volumes externos serão preservados.
 
 ## Segurança
 

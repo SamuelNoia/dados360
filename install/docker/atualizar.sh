@@ -16,7 +16,13 @@ INSTALADOR="$SCRIPT_DIR/instalar.sh"
 URL_INSTALADOR="https://raw.githubusercontent.com/SamuelNoia/dados360/main/install/docker/instalar.sh"
 
 if [ ! -f "$INSTALADOR" ]; then
-  TEMP_DIR="$(mktemp -d)"
+  # No ZimaOS, /tmp pode recusar escrita; usa a pasta persistente do app.
+  if [ -d /DATA/AppData/dados360 ] && [ -w /DATA/AppData/dados360 ]; then
+    TEMP_DIR="/DATA/AppData/dados360/.update-$$"
+    mkdir -p "$TEMP_DIR" 2>/dev/null || TEMP_DIR="$(mktemp -d)"
+  else
+    TEMP_DIR="$(mktemp -d)"
+  fi
   trap 'rm -rf "$TEMP_DIR"' EXIT INT TERM
   INSTALADOR="$TEMP_DIR/instalar.sh"
   if command -v curl >/dev/null 2>&1; then

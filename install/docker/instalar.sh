@@ -78,7 +78,11 @@ done
 # Em ZimaOS/CasaOS o HOME pode apontar para /DATA, onde o Docker nao
 # consegue ler o config.json. Um diretorio temporario evita o aviso.
 if [ -z "${DOCKER_CONFIG:-}" ]; then
-  export DOCKER_CONFIG="${TMPDIR:-/tmp}/docker-dados360"
+  if [ -d /DATA/AppData/dados360 ] && [ -w /DATA/AppData/dados360 ]; then
+    export DOCKER_CONFIG="/DATA/AppData/dados360/.docker"
+  else
+    export DOCKER_CONFIG="${TMPDIR:-/tmp}/docker-dados360"
+  fi
   mkdir -p "$DOCKER_CONFIG" 2>/dev/null || true
 fi
 

@@ -44,20 +44,18 @@ sudo sh instalar.sh \
 ## ZimaOS / CasaOS
 
 O YAML [`../deploy/dados360-zimaos.yaml`](../deploy/dados360-zimaos.yaml) usa a
-tag `latest` e o container `dados360`. Para atualizar:
+tag `latest` e o container `dados360`.
 
-1. Remova o aplicativo antigo no ZimaOS.
-2. Não apague `/DATA/AppData/dados360/xml` nem
-   `/DATA/AppData/dados360/imports`.
-3. Importe o YAML novamente e instale.
-4. Use `Ctrl + Shift + R` no navegador.
-
-Ou, pelo terminal:
+**Não remova o aplicativo pelo ZimaOS**: a desinstalação move
+`/DATA/AppData/dados360` para o trash. Para atualizar sem perder dados:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/SamuelNoia/dados360/main/install/docker/atualizar.sh -o /tmp/dados360-update.sh
-sudo sh /tmp/dados360-update.sh
+curl -fsSL https://raw.githubusercontent.com/SamuelNoia/dados360/main/install/docker/atualizar.sh -o /DATA/AppData/dados360/atualizar.sh
+sudo sh /DATA/AppData/dados360/atualizar.sh
 ```
+
+O script baixa a imagem, detecta o compose interno do app e recria apenas o
+container. Depois use `Ctrl + Shift + R` no navegador.
 
 ## Dados preservados
 
