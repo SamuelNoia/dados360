@@ -2,7 +2,7 @@ import path from 'node:path';
 import { createApp } from './src/app.js';
 import { loadDataset } from './src/dataset.js';
 import { importUploadedFiles } from './src/importer.js';
-import { loadImportedInvoices, mergeImportedInvoices } from './src/import-store.js';
+import { clearImportedInvoices, loadImportedInvoices, mergeImportedInvoices } from './src/import-store.js';
 
 const PORT = Number.parseInt(process.env.PORT ?? '3600', 10);
 const HOST = process.env.HOST ?? '0.0.0.0';
@@ -51,6 +51,18 @@ async function reload() {
 }
 
 let importQueue = Promise.resolve();
+function clearImports() {
+  const job = importQueue.then(async () => {
+    const removed = await clearImportedInvoices(IMPORT_DIR);
+    importedInvoices = [];
+    dataset = mergeImportedInvoices(sourceDataset, importedInvoices);
+    logSummary();
+    return { removed, dataset: dataset.meta };
+  });
+  importQueue = job.catch(() => {});
+  return job;
+}
+
 function importData(files) {
   const job = importQueue.then(async () => {
     const result = await importUploadedFiles(files, {
@@ -68,7 +80,7 @@ function importData(files) {
   return job;
 }
 
-const app = createApp({ getDataset: () => dataset, reload, importData });
+const app = createApp({ getDataset: () => dataset, reload, importData, clearImports });
 const server = app.listen(PORT, HOST, () => {
   logSummary();
   console.log(`[dados360] Painel disponível em http://localhost:${PORT}`);

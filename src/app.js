@@ -8,7 +8,7 @@ import { buildTemplateBuffer } from './excel.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, '..', 'public');
 
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.4.0';
 const MAX_IMPORT_FILES = 1_000;
 const MAX_IMPORT_BYTES = 250 * 1024 * 1024;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -50,7 +50,7 @@ function securityHeaders(_req, res, next) {
   next();
 }
 
-export function createApp({ getDataset, reload, importData }) {
+export function createApp({ getDataset, reload, importData, clearImports }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(securityHeaders);
@@ -155,6 +155,19 @@ export function createApp({ getDataset, reload, importData }) {
         .catch(next);
       return undefined;
     });
+  });
+
+  app.delete('/api/import', async (req, res, next) => {
+    if (!clearImports) return res.status(501).json({ error: 'Exclusão não disponível.' });
+    if (req.body?.confirm !== 'EXCLUIR') {
+      return res.status(400).json({ error: 'Confirmação inválida. Digite EXCLUIR para remover os dados importados.' });
+    }
+    try {
+      const result = await clearImports();
+      return res.json({ status: 'ok', ...result });
+    } catch (error) {
+      return next(error);
+    }
   });
 
   app.get('/api/export.csv', (req, res, next) => {

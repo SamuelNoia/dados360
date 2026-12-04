@@ -315,8 +315,23 @@ svg {
 }
 
 .sidebar-button:disabled {
-  cursor: wait;
+  cursor: not-allowed;
   opacity: 0.55;
+}
+
+.sidebar-button + .sidebar-button {
+  margin-top: 6px;
+}
+
+.sidebar-button-danger {
+  color: #f3b9bd;
+  background: rgba(216, 76, 86, 0.12);
+  border-color: rgba(239, 139, 146, 0.18);
+}
+
+.sidebar-button-danger:hover {
+  color: #ffd6d9;
+  background: rgba(216, 76, 86, 0.2);
 }
 
 .sidebar-footer {
@@ -2219,6 +2234,122 @@ body.modal-open {
 
 .modal-body {
   padding: 19px 24px 22px;
+}
+
+.clear-dialog {
+  width: min(510px, 100%);
+}
+
+.clear-icon {
+  color: #a83f48;
+  background: #fff0f1;
+}
+
+.clear-body {
+  padding-top: 18px;
+}
+
+.clear-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px 14px;
+  color: #86343c;
+  background: #fff3f4;
+  border: 1px solid #f2d3d6;
+  border-radius: 9px;
+}
+
+.clear-warning-icon {
+  display: grid;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  background: #cc4e58;
+  border-radius: 50%;
+  place-items: center;
+}
+
+.clear-warning strong {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 750;
+}
+
+.clear-warning p {
+  margin: 3px 0 0;
+  color: #9b5058;
+  font-size: 9.5px;
+  line-height: 1.45;
+}
+
+.clear-note {
+  margin: 14px 0 16px;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+.clear-confirm-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ink-soft);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.clear-confirm-label code {
+  padding: 1px 4px;
+  color: #963b44;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  background: #fff0f1;
+  border-radius: 3px;
+}
+
+.clear-confirm-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 11px;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.8px;
+  background: #fff;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  outline: none;
+}
+
+.clear-confirm-input:focus {
+  border-color: #cc4e58;
+  box-shadow: 0 0 0 3px rgba(204, 78, 88, 0.11);
+}
+
+.clear-error {
+  margin: 8px 0 0;
+  color: #a4303b;
+  font-size: 9.5px;
+}
+
+.btn-danger {
+  color: #fff;
+  background: #c84d57;
+  border-color: #c84d57;
+}
+
+.btn-danger:hover {
+  background: #b9424c;
+  border-color: #b9424c;
+}
+
+.btn-danger:disabled {
+  color: #fff;
+  background: #df9ca1;
+  border-color: #df9ca1;
 }
 
 .import-description {

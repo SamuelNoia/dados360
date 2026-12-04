@@ -81,11 +81,11 @@ x-casaos:
   architectures:
     - amd64
     - arm64
-  version: "1.3.1"
+  version: "1.4.0"
   update_at: "2026-12-04"
   release_notes:
-    en_US: Click a unified product to filter the notes and compare purchase prices by supplier.
-    pt_BR: Clique em um produto unificado para filtrar as notas e comparar os preços de compra por fornecedor.
+    en_US: Added a guarded action to delete all imported data without touching the source XMLs.
+    pt_BR: Adicionada uma ação protegida para excluir todos os dados importados sem alterar os XMLs originais.
   website: https://github.com/SamuelNoia/dados360
   repo: https://github.com/SamuelNoia/dados360
   docs: https://github.com/SamuelNoia/dados360/blob/main/deploy/ZIMAOS.md

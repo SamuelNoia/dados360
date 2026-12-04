@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import ExcelJS from 'exceljs';
 import { loadDataset } from '../src/dataset.js';
 import { importUploadedFiles } from '../src/importer.js';
-import { loadImportedInvoices, mergeImportedInvoices, saveImportedInvoices } from '../src/import-store.js';
+import { clearImportedInvoices, loadImportedInvoices, mergeImportedInvoices, saveImportedInvoices } from '../src/import-store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const fixture = path.join(__dirname, 'fixtures', 'nfe-exemplo.xml');
@@ -71,6 +71,20 @@ test('pasta de XMLs tem precedência sobre importação com a mesma chave', asyn
     assert.equal(merged.invoices.length, 1);
     assert.equal(merged.invoices[0].valorNota, 680);
     assert.equal(merged.meta.imported, 0);
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('limpa todas as importações e preserva a pasta de XMLs', async () => {
+  const directory = await tempImportDir();
+  try {
+    const source = await loadDataset(path.join(__dirname, 'fixtures'));
+    await saveImportedInvoices(directory, [source.invoices[0]]);
+    assert.equal((await loadImportedInvoices(directory)).length, 1);
+    const removed = await clearImportedInvoices(directory);
+    assert.equal(removed, 1);
+    assert.deepEqual(await loadImportedInvoices(directory), []);
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
   }

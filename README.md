@@ -43,6 +43,7 @@ Painel de inteligência de compras que lê XMLs de NF-e, consolida os itens e tr
 - **Modelo Excel com instruções** — planilha pronta com abas Instruções, Dados e Exemplo, disponível dentro do painel.
 - **Notas fiscais navegáveis** — lista paginada e pesquisável; ao clicar na nota, abre a reconstrução com emitente, destinatário, itens, totais, pagamento, transporte e observações do XML, com impressão/PDF.
 - **Comparação de preços por produto** — clique em qualquer item unificado para filtrar as notas que contêm aquele produto e comparar fornecedor, data, quantidade, preço unitário e valor da compra.
+- **Exclusão protegida** — botão na base conectada para apagar todas as importações, com confirmação por digitação; os XMLs originais são somente leitura e não são removidos.
 - **Exportação CSV** — respeita todos os filtros ativos, com BOM e separador `;` para abrir direto no Excel em português.
 - **Docker de produção** — imagem Node.js enxuta, container sem root, sistema de arquivos somente leitura e XMLs montados como volume `:ro`.
 - **Interface responsiva** — desktop, tablet e celular, sem dependências de CDN ou serviços externos.
@@ -81,8 +82,9 @@ container, aparecem nos filtros e rankings e são deduplicadas pela chave. XMLs
 enviados pela web não são gravados como arquivos: apenas os dados normalizados
 ficam no volume de importação.
 
-> Para zerar as importações, pare o container e remova `data/imports/imports.json`.
-> Os XMLs da pasta original não são afetados.
+> Para zerar as importações, use **Excluir todos os dados** na base conectada e
+> confirme digitando `EXCLUIR`. A ação remove `data/imports/imports.json`; os
+> XMLs da pasta original, montados como somente leitura, não são afetados.
 
 ## Consultar notas fiscais
 
@@ -466,7 +468,7 @@ O servidor fica em `http://localhost:3600` e recarrega automaticamente com `npm 
 | --- | --- |
 | `npm start` | Sobe o servidor |
 | `npm run dev` | Sobe com reload automático do código |
-| `npm test` | Executa os 35 testes (parser, Excel, importação, notas, dataset, agregações, API e CSV) |
+| `npm test` | Executa os 37 testes (parser, Excel, importação, exclusão, notas, dataset, agregações, API e CSV) |
 | `npm run test:coverage` | Testes com cobertura nativa do Node.js |
 | `npm run demo` | Gera 120 NF-e fictícias em `data/demo` |
 | `npm run template` | Regenera `templates/modelo-importacao.xlsx` |
@@ -497,6 +499,7 @@ Todas as rotas retornam JSON, exceto o CSV e o modelo `.xlsx`. A API é somente 
 | `GET` | `/api/invoices/:chave` | Reconstrução completa de uma NF-e |
 | `GET` | `/api/template.xlsx` | Modelo Excel com instruções, dados e exemplo |
 | `POST` | `/api/import` | Upload `multipart/form-data` de XMLs e/ou `.xlsx` |
+| `DELETE` | `/api/import` | Exclui as importações; exige JSON `{"confirm":"EXCLUIR"}` |
 | `GET` | `/api/export.csv` | CSV dos grupos filtrados |
 | `POST` | `/api/reload` | Relê a pasta de XMLs e as importações persistidas |
 

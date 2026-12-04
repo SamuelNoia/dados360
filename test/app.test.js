@@ -25,6 +25,7 @@ before(async () => {
       errors: [],
       warnings: [],
     }),
+    clearImports: async () => ({ removed: 1, dataset: dataset.meta }),
   });
   await new Promise((resolve) => {
     server = app.listen(0, '127.0.0.1', resolve);
@@ -41,7 +42,7 @@ test('GET /api/health responde com o estado da base', async () => {
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.status, 'ok');
-  assert.equal(body.version, '1.3.1');
+  assert.equal(body.version, '1.4.0');
   assert.equal(body.dataset.invoices, 1);
   assert.equal(body.dataset.items, 2);
 });
@@ -124,6 +125,20 @@ test('POST /api/import recebe arquivos multipart', async () => {
   assert.equal(body.status, 'ok');
   assert.equal(body.files, 1);
   assert.equal(body.importedInvoices, 1);
+});
+
+test('DELETE /api/import exige confirmação', async () => {
+  const denied = await fetch(`${baseUrl}/api/import`, { method: 'DELETE' });
+  assert.equal(denied.status, 400);
+  const confirmed = await fetch(`${baseUrl}/api/import`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirm: 'EXCLUIR' }),
+  });
+  assert.equal(confirmed.status, 200);
+  const body = await confirmed.json();
+  assert.equal(body.removed, 1);
+  assert.equal(body.status, 'ok');
 });
 
 test('POST /api/import rejeita extensão não suportada', async () => {

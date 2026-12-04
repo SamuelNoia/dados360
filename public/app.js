@@ -71,6 +71,8 @@ const state = {
   invoiceDetailController: null,
   invoiceCache: new Map(),
   invoiceLastFocus: null,
+  clearBusy: false,
+  clearLastFocus: null,
 };
 
 const IMPORT_MAX_FILES = 1_000;
@@ -143,6 +145,13 @@ const els = {
   productFilterDescription: $('#product-filter-description'),
   productFilterStats: $('#product-filter-stats'),
   clearProductFilter: $('#clear-product-filter'),
+  clearDataBtn: $('#clear-data-btn'),
+  clearModal: $('#clear-modal'),
+  clearCount: $('#clear-count'),
+  clearConfirmInput: $('#clear-confirm-input'),
+  clearConfirmBtn: $('#clear-confirm-btn'),
+  clearError: $('#clear-error'),
+  clearCloseButtons: $$('[data-clear-close]'),
   exportBtn: $('#export-btn'),
   exportTable: $('#export-table'),
   toast: $('#toast'),
@@ -412,6 +421,10 @@ function renderMeta(data) {
   els.syncLabel.textContent = `${formatNumber(meta.items, 0)} itens lidos · ${formatDateTime(meta.loadedAt)}`;
   els.lastUpdate.textContent = `Atualizado ${formatDateTime(meta.loadedAt)}`;
   els.sourceInfo.textContent = `${formatNumber(meta.files, 0)} XMLs · ${formatNumber(meta.invoices, 0)} notas · ${formatNumber(meta.items, 0)} itens${imported > 0 ? ` · ${formatNumber(imported, 0)} importada(s)` : ''}`;
+  els.clearDataBtn.disabled = imported === 0;
+  els.clearDataBtn.title = imported > 0
+    ? `Excluir ${formatNumber(imported, 0)} nota(s) importada(s)`
+    : 'Não há dados importados para excluir';
   els.pageSubtitle.textContent = kpis.notas > 0
     ? `${formatNumber(kpis.notas, 0)} notas no filtro atual, de ${formatNumber(meta.invoices, 0)} lidas na base.`
     : 'Leia seus XMLs e transforme notas fiscais em decisões de compra.';
@@ -1375,6 +1388,86 @@ function closeImportModal() {
   if (focusTarget instanceof HTMLElement) focusTarget.focus();
 }
 
+function openClearModal() {
+  if (!els.clearModal.hidden) return;
+  const imported = Number(state.dashboard?.meta?.imported) || 0;
+  if (imported === 0) {
+    toast('Não há dados importados para excluir.');
+    return;
+  }
+  state.clearLastFocus = document.activeElement;
+  state.clearBusy = false;
+  els.clearCount.textContent = `${formatNumber(imported, 0)} ${imported === 1 ? 'nota importada' : 'notas importadas'}`;
+  els.clearConfirmInput.value = '';
+  els.clearConfirmInput.disabled = false;
+  els.clearError.hidden = true;
+  els.clearConfirmBtn.disabled = true;
+  els.clearConfirmBtn.textContent = 'Excluir dados';
+  for (const button of els.clearCloseButtons) button.disabled = false;
+  els.clearModal.hidden = false;
+  document.body.classList.add('modal-open');
+  window.requestAnimationFrame(() => els.clearConfirmInput.focus());
+}
+
+function closeClearModal() {
+  if (state.clearBusy) return;
+  els.clearModal.hidden = true;
+  document.body.classList.remove('modal-open');
+  const focusTarget = state.clearLastFocus;
+  state.clearLastFocus = null;
+  if (focusTarget instanceof HTMLElement) focusTarget.focus();
+}
+
+async function confirmClearData() {
+  if (state.clearBusy) return;
+  if (els.clearConfirmInput.value.trim() !== 'EXCLUIR') {
+    els.clearError.textContent = 'Digite EXCLUIR exatamente para confirmar.';
+    els.clearError.hidden = false;
+    els.clearConfirmInput.focus();
+    return;
+  }
+
+  state.clearBusy = true;
+  els.clearConfirmInput.disabled = true;
+  els.clearConfirmBtn.disabled = true;
+  els.clearConfirmBtn.textContent = 'Excluindo…';
+  for (const button of els.clearCloseButtons) button.disabled = true;
+  els.clearError.hidden = true;
+
+  try {
+    const response = await fetch('/api/import', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirm: 'EXCLUIR' }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || `Falha ao excluir (${response.status}).`);
+
+    state.clearBusy = false;
+    els.clearModal.hidden = true;
+    document.body.classList.remove('modal-open');
+    state.productFilter = null;
+    state.invoicePage = 1;
+    state.invoiceQuery = '';
+    state.invoiceCache.clear();
+    els.invoiceSearch.value = '';
+    renderProductFilterUI(null);
+    toast(`${formatNumber(payload.removed ?? 0, 0)} ${payload.removed === 1 ? 'nota importada excluída' : 'notas importadas excluídas'}.`);
+    await loadDashboard();
+    const focusTarget = state.clearLastFocus;
+    state.clearLastFocus = null;
+    if (focusTarget instanceof HTMLElement) focusTarget.focus();
+  } catch (error) {
+    state.clearBusy = false;
+    els.clearConfirmInput.disabled = false;
+    els.clearConfirmBtn.disabled = false;
+    els.clearConfirmBtn.textContent = 'Excluir dados';
+    for (const button of els.clearCloseButtons) button.disabled = false;
+    els.clearError.textContent = error.message || 'Não foi possível excluir os dados.';
+    els.clearError.hidden = false;
+  }
+}
+
 function setImportBusy(busy) {
   state.importBusy = busy;
   els.importSubmit.disabled = busy || state.importFiles.length === 0;
@@ -1517,6 +1610,20 @@ function bindEvents() {
   });
   for (const element of els.invoiceCloseButtons) element.addEventListener('click', closeInvoiceModal);
   els.invoicePrint.addEventListener('click', () => window.print());
+
+  els.clearDataBtn.addEventListener('click', openClearModal);
+  els.clearConfirmInput.addEventListener('input', () => {
+    els.clearError.hidden = true;
+    els.clearConfirmBtn.disabled = els.clearConfirmInput.value.trim() !== 'EXCLUIR';
+  });
+  els.clearConfirmInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !els.clearConfirmBtn.disabled) {
+      event.preventDefault();
+      confirmClearData();
+    }
+  });
+  els.clearConfirmBtn.addEventListener('click', confirmClearData);
+  for (const element of els.clearCloseButtons) element.addEventListener('click', closeClearModal);
 
   els.importBtn.addEventListener('click', openImportModal);
   els.emptyImport.addEventListener('click', openImportModal);
@@ -1711,6 +1818,10 @@ function bindEvents() {
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
+      if (!els.clearModal.hidden) {
+        closeClearModal();
+        return;
+      }
       if (!els.importModal.hidden) {
         closeImportModal();
         return;

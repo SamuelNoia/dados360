@@ -60,6 +60,25 @@ export async function saveImportedInvoices(directory, invoices) {
 }
 
 /**
+ * Remove o arquivo de importações. A pasta de XMLs originais não é tocada.
+ * Retorna quantas notas importadas existiam antes da remoção.
+ */
+export async function clearImportedInvoices(directory) {
+  const file = path.join(directory, STORE_FILE);
+  let removed = 0;
+  try {
+    removed = (await loadImportedInvoices(directory)).length;
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      // Um JSON inválido também deve poder ser descartado pelo painel.
+      removed = 0;
+    }
+  }
+  await fs.rm(file, { force: true });
+  return removed;
+}
+
+/**
  * Combina as notas da pasta XML com as notas importadas pela web.
  * A pasta tem precedência em caso de mesma chave.
  */
